@@ -1,7 +1,7 @@
-﻿using System.Text.RegularExpressions;
+﻿using DocumentSystemApi.Data;
+using DocumentSystemApi.Dtos.Document;
 using Microsoft.EntityFrameworkCore;
-using DocumentSystemApi.Data;
-using DocumentSystemApi.Dtos.Analysis;
+using System.Text.Json;
 
 
 namespace DocumentSystemApi.Services
@@ -9,43 +9,28 @@ namespace DocumentSystemApi.Services
     public class DocumentRetrievalService
     {
         private readonly DocumentDbContext _context;
+        private readonly EmbeddingService _embeddingService;
 
-        //Limit the amount of document text sent to the AI
-        private const int DefaultChunkLimit = 5;
-        private const int MaxChunkLimit = 10;
-
-        //Common words that usually don't help with searching
-        private static readonly HashSet<string> StopWords =
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                "a", "an", "the", "and", "or",
-                "is", "are", "was", "were", "be",
-                "to", "of", "in", "on", "at",
-                "for", "from", "with", "by",
-                "what", "which", "who", "when",
-                "where", "why", "how", "does",
-                "do", "did", "can", "could",
-                "would", "should", "about",
-                "this", "that", "these", "those",
-                "it", "its", "my", "me", "i",
-                "you", "your", "please", "tell"
-            };
+        //Maximum number of relevant chunks to retrieve
+        private const int ChunkLimit = 3;
 
         //Constructor: receive the database context
         public DocumentRetrievalService(
-            DocumentDbContext context)
+            DocumentDbContext context,
+            EmbeddingService embeddingService
+            )
         {
             _context = context;
+            _embeddingService = embeddingService;
         }
-
 
         //Find the most relevant chunks for a question
         public async Task<List<RetrievedChunkDto>>
             RetrieveAsync(
                 Guid documentId,
                 Guid userId,
-                string question,
-                int limit = DefaultChunkLimit)
+                string question
+                )
         {
             //Reject invalid document or user identifiers
             if (documentId == Guid.Empty ||
@@ -62,8 +47,6 @@ namespace DocumentSystemApi.Services
                     "Question cannot be empty.");
             }
 
-            //Keep the requested result limit within safe bounds
-            limit = Math.Clamp(limit, 1, MaxChunkLimit);
 
             //Verify that the document belongs to this user
             var document = await _context.Documents
@@ -88,152 +71,76 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "Document must be Ready before searching.");
 
-            //Extract meaningful keywords from the question
-            var keywords = ExtractKeywords(question);
+            //Retrieve the configured embedding model
+            string embeddingModel = _embeddingService.GetEmbeddingModel();
 
-            //Return no matches when no searchable keywords exist
-            if (keywords.Count == 0)
-                return new List<RetrievedChunkDto>();
+            Console.WriteLine($"Document ID: {documentId}");
+            Console.WriteLine($"Question: {question}");
 
             //Load chunks belonging only to the selected document
             var chunks = await _context.DocumentChunks
-                .Where(c => c.DocumentId == documentId)
+                .Where(c =>
+                    c.DocumentId == documentId &&
+                    c.EmbeddingModel == embeddingModel)
                 .OrderBy(c => c.ChunkIndex)
                 .Select(c => new RetrievedChunkDto
                 {
                     ChunkId = c.Id,
                     ChunkIndex = c.ChunkIndex,
                     Content = c.Content,
-                    PageNumber = c.PageNumber,
-                    SectionTitle = c.SectionTitle
+                    Embedding = c.Embedding
                 })
                 .ToListAsync();
 
+            //Return an empty list if no chunks exist
+            if (chunks.Count == 0)
+                return new List<RetrievedChunkDto>();
 
-            //Calculate relevance scores for each document chunk
+            //Generate an embedding for the user's question
+            var embeddings = await _embeddingService
+                .GenerateEmbeddingsAsync(new List<string> { question });
+
+            //Retrieve the question embedding
+            float[] questionEmbedding = embeddings[0];
+
+            //Prepare a list to hold the relevant chunks
+            var relevantChunks = new List<RetrievedChunkDto>();
+
+            //Compare each chunk against the question
             foreach (var chunk in chunks)
             {
-                //Calculate keyword relevance normally
-                chunk.Score = CalculateScore(
-                    chunk.Content,
-                    chunk.SectionTitle,
-                    keywords);
+                //Convert the stored JSON to a vector
+                float[]? chunkEmbedding =
+                    JsonSerializer.Deserialize<float[]>(chunk.Embedding);
 
-                //Reduce the priority of chunks containing Word artifacts
-                //Keep them available if no better evidence exists
-                if (ContainsWordNavigationArtifacts(chunk.Content))
+                //Ignore empty embeddings
+                if (chunkEmbedding == null ||
+                     chunkEmbedding.Length == 0 ||
+                    chunkEmbedding.Length != questionEmbedding.Length)
+                    continue;
+
+                //Calculate the semantic similarity
+                double distance = EmbeddingService.CalculateDistance(
+                    questionEmbedding,
+                    chunkEmbedding);
+
+                //Add the scored chunk to the results
+                relevantChunks.Add(new RetrievedChunkDto
                 {
-                    chunk.Score = Math.Max(
-                        0,
-                        chunk.Score - 10);
-                }
+                    ChunkId = chunk.ChunkId,
+                    ChunkIndex = chunk.ChunkIndex,
+                    Content = chunk.Content,
+                    Distance = distance
+                });
             }
 
-
-            //Select chunks that have positive relevance scores
-            var rankedChunks = chunks
-                .Where(c => c.Score > 0)
-                .OrderByDescending(c => c.Score)
+            //Return the three closest document chunks
+            return relevantChunks
+                .OrderBy(c => c.Distance)
                 .ThenBy(c => c.ChunkIndex)
+                .Take(ChunkLimit)
                 .ToList();
 
-            //Prefer evidence without Word formatting artifacts
-            var cleanChunks = rankedChunks
-                .Where(c => !ContainsWordNavigationArtifacts(c.Content))
-                .Take(limit)
-                .ToList();
-
-            //Use clean chunks when relevant evidence exists
-            if (cleanChunks.Count > 0)
-            {
-                return cleanChunks;
-            }
-
-            //Fallback to the ranked results if no clean evidence exists
-            return rankedChunks
-                .Take(limit)
-                .ToList();
-
-        }
-
-
-        //Extract searchable keywords from the question
-        private static List<string> ExtractKeywords(
-            string question)
-        {
-            //Find words containing letters or numbers
-            var words = Regex.Matches(
-                question.ToLowerInvariant(),
-                @"[\p{L}\p{N}]+");
-
-            //Remove stop words and duplicate keywords
-            return words
-                .Select(m => m.Value)
-                .Where(word =>
-                    word.Length >= 2 &&
-                    !StopWords.Contains(word))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-
-
-        //Calculate how relevant a chunk is to the question
-        private static int CalculateScore(
-            string content,
-            string? sectionTitle,
-            List<string> keywords)
-        {
-            int score = 0;
-
-            //Use lowercase text for case-insensitive matching
-            string normalizedContent =
-                content.ToLowerInvariant();
-
-            string normalizedTitle =
-                (sectionTitle ?? "").ToLowerInvariant();
-
-            //Check each keyword against the chunk
-            foreach (string keyword in keywords)
-            {
-                //Count complete-word matches in the content
-                int contentMatches = Regex.Matches(
-                    normalizedContent,
-                    $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(keyword)}(?![\p{{L}}\p{{N}}])"
-                ).Count;
-
-                //Give one point per content match
-                score += contentMatches;
-
-                //Give extra weight to matching section headings
-                if (normalizedTitle.Contains(
-                    keyword, StringComparison.Ordinal))
-                {
-                    score += 3;
-                }
-            }
-
-            return score;
-        }
-
-
-        //Check whether a chunk contains Word navigation artifacts
-        private static bool ContainsWordNavigationArtifacts(
-            string content)
-        {
-            //Detect Word table-of-contents references
-            bool hasTocReference = Regex.IsMatch(
-                content,
-                @"_Toc\d+",
-                RegexOptions.IgnoreCase);
-
-            //Detect Word page-reference instructions
-            bool hasPageReference = Regex.IsMatch(
-                content,
-                @"\bPAGEREF\b",
-                RegexOptions.IgnoreCase);
-
-            //Identify chunks containing these extraction artifacts
-            return hasTocReference || hasPageReference;
         }
 
     }

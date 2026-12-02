@@ -85,13 +85,6 @@ namespace DocumentSystemApi.Services
                 //Include the chunk index for source references
                 string location = $"Chunk {chunk.ChunkIndex}";
 
-                //Include page number when available
-                if (chunk.PageNumber.HasValue)
-                {
-                    location +=
-                        $", Page {chunk.PageNumber.Value}";
-                }
-
                 //Prepare the chunk text
                 string section =
                     $"[{location}]\n{chunk.Content}\n\n";
@@ -125,7 +118,7 @@ namespace DocumentSystemApi.Services
 
             //Use the configured model
             string? model =
-                _configuration["OpenAI:Model"];
+                _configuration["OpenAI:Sol"];
 
             if (string.IsNullOrWhiteSpace(model))
                 throw new InvalidOperationException(

@@ -13,9 +13,9 @@ public partial class DocumentChunk
 
     public string Content { get; set; } = null!;
 
-    public int? PageNumber { get; set; }
+    public string Embedding { get; set; } = null!;
 
-    public string? SectionTitle { get; set; }
+    public string EmbeddingModel { get; set; } = null!;
 
     public DateTimeOffset CreatedAt { get; set; }
 

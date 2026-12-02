@@ -31,9 +31,6 @@
         //Index of the chunk inside the document
         public int ChunkIndex { get; set; }
 
-        //Original page number when available
-        public int? PageNumber { get; set; }
-
         //Short excerpt from the supporting text
         public string Excerpt { get; set; } = "";
     }

@@ -13,8 +13,7 @@ public class DocumentComparisonService
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
 
-    private const int MaxCombinedComparisonCharacters = 100_000;
-    private const int MaxSectionCharacters = 12_000;
+    private const int MaxCombinedComparisonCharacters = 1_000_000;
 
     public DocumentComparisonService(
         DocumentDbContext context,
@@ -157,7 +156,8 @@ public class DocumentComparisonService
 
         //Step 2: Retrieve OpenAI configuration
         string apiKey = _configuration["OpenAI:ApiKey"] ?? "";
-        string model = _configuration["OpenAI:Model"] ?? "";
+        string model = _configuration["OpenAI:Luna"] ?? 
+            throw new InvalidOperationException("Comparision model is not configured.");
 
         if (string.IsNullOrWhiteSpace(apiKey) ||
             string.IsNullOrWhiteSpace(model))
@@ -231,14 +231,6 @@ public class DocumentComparisonService
                 currentExcerpt = new
                 {
                     type = new[] { "string", "null" }
-                },
-                previousLocation = new
-                {
-                    type = new[] { "string", "null" }
-                },
-                currentLocation = new
-                {
-                    type = new[] { "string", "null" }
                 }
             },
             required = new[]
@@ -248,8 +240,6 @@ public class DocumentComparisonService
                 "description",
                 "previousExcerpt",
                 "currentExcerpt",
-                "previousLocation",
-                "currentLocation"
             },
             additionalProperties = false
         };
@@ -287,7 +277,7 @@ public class DocumentComparisonService
                 {
                     PropertyNameCaseInsensitive = true
                 });
-
+    
         if (comparison == null ||
             comparison.Changes == null ||
             string.IsNullOrWhiteSpace(comparison.Summary))
@@ -331,9 +321,6 @@ public class DocumentComparisonService
                 change.CurrentExcerpt = null;
             }
 
-            //Locations cannot be independently verified yet
-            change.PreviousLocation = null;
-            change.CurrentLocation = null;
         }
 
         //Step 8: Add trusted document metadata
@@ -387,7 +374,6 @@ public class DocumentComparisonService
             }
         };
 
-
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             "https://api.openai.com/v1/responses");
@@ -425,6 +411,7 @@ public class DocumentComparisonService
             await response.Content.ReadAsStringAsync();
 
         using var document = JsonDocument.Parse(responseJson);
+
         var root = document.RootElement;
 
         if (!root.TryGetProperty("status", out var status) ||

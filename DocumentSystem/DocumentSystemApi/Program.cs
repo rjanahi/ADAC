@@ -45,23 +45,29 @@ builder.Services.AddScoped<
     IPasswordHasher<User>,
     PasswordHasher<User>>();
 
-
 //Authentication service
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<SystemAuthenticationService>();
 
-//Document upload and management
+//Document upload and management service
 builder.Services.AddScoped<DocumentService>();
 
-//Document extraction
+//Document extraction service
 builder.Services.AddScoped<DocumentExtractionService>();
 
-//Document processing and chunking
+//Document processing and chunking service
 builder.Services.AddScoped<DocumentProcessingService>();
 
-//AI document classification
+//Embedding service
+builder.Services.AddHttpClient<EmbeddingService>();
+
+//AI document classification service
 builder.Services.AddHttpClient<DocumentClassificationService>();
 
-//AI general document analysis
+//Document analysis service
+builder.Services.AddScoped<DocumentAnalysisService>();
+
+//AI general document analysis service
 builder.Services.AddHttpClient<GeneralAnalysisService>();
 
 //Specialized QA analysis service
@@ -89,7 +95,7 @@ builder.Services.AddScoped<AnalysisPersistenceService>();
 //Document conversations service
 builder.Services.AddScoped<ChatConversationService>();
 
-//Document keyword retrieval service
+//Document semantic retrieval service
 builder.Services.AddScoped<DocumentRetrievalService>();
 
 //Register the AI document chat service

@@ -16,7 +16,7 @@ namespace DocumentSystemApi.Services
         private readonly IConfiguration _configuration;
 
         //Limit how much supporting evidence is sent to OpenAI
-        private const int MaxEvidenceCharacters = 15000;
+        private const int MaxEvidenceCharacters = 50000;
 
         private const int MaxHistoryMessages = 8;
         private const int MaxHistoryMessageCharacters = 700;
@@ -41,7 +41,6 @@ namespace DocumentSystemApi.Services
             //Access saved document analyses
             _context = context;
         }
-
 
         public async Task<ChatAnswerResultDto> AskAsync(
             Guid documentId,
@@ -75,8 +74,7 @@ namespace DocumentSystemApi.Services
             var chunks = await _retrievalService.RetrieveAsync(
                 documentId,
                 userId,
-                question,
-                limit: 5);
+                question);
 
             //Check whether this is a follow-up question
             if (IsFollowUpQuestion(question) &&
@@ -100,8 +98,7 @@ namespace DocumentSystemApi.Services
                     var contextChunks = await _retrievalService.RetrieveAsync(
                         documentId,
                         userId,
-                        contextQuery,
-                        limit: 3);
+                        contextQuery);
 
                     //Combine chunks without duplicates
                     chunks = contextChunks
@@ -116,7 +113,7 @@ namespace DocumentSystemApi.Services
 
             //Retrieve the latest completed analysis for this document
             //Ownership has already been checked by the retrieval service
-            var latestAnalysis = await _context.DocumentAnalyses
+            var latestAnalysis = await _context.DocumentAnalysis
                 .Where(a =>
                     a.DocumentId == documentId &&
                     a.Status == "Completed")
@@ -175,9 +172,8 @@ namespace DocumentSystemApi.Services
 
 
             //Read the configured AI model
-            string model = _configuration["OpenAI:Model"]
-                ?? throw new InvalidOperationException(
-                    "OpenAI model is not configured.");
+            string model = _configuration["OpenAI:Luna"] ?? 
+                throw new InvalidOperationException("Chat model is not configured.");
 
             //Only return the fallback when neither source is available
             if (chunks.Count == 0 && latestAnalysis == null)
@@ -197,8 +193,6 @@ namespace DocumentSystemApi.Services
             var evidence = chunks.Select(c => new
             {
                 c.ChunkIndex,
-                c.PageNumber,
-                c.SectionTitle,
                 c.Content
             }).ToList();
 
@@ -465,7 +459,6 @@ namespace DocumentSystemApi.Services
                         {
                             ChunkId = c.ChunkId,
                             ChunkIndex = c.ChunkIndex,
-                            PageNumber = c.PageNumber,
 
                             //Limit the excerpt returned to React
                             Excerpt = c.Content.Length > 300

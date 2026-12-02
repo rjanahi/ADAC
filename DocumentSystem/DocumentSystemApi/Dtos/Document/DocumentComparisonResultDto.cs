@@ -37,8 +37,5 @@
         //Relevant text from the updated document
         public string? CurrentExcerpt { get; set; }
 
-        //Optional location information
-        public string? PreviousLocation { get; set; }
-        public string? CurrentLocation { get; set; }
     }
 }

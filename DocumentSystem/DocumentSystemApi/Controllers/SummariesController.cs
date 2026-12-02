@@ -158,7 +158,7 @@ namespace DocumentSystemApi.Controllers
                 return Unauthorized();
 
             //Check ownership through Analysis -> Document -> User
-            bool analysisExists = await _context.DocumentAnalyses
+            bool analysisExists = await _context.DocumentAnalysis
                 
                 .AnyAsync(a =>
                     a.Id == analysisId &&
@@ -220,7 +220,7 @@ namespace DocumentSystemApi.Controllers
                 
                 .Where(s =>
                     s.Id == summaryId &&
-                    _context.DocumentAnalyses.Any(a =>
+                    _context.DocumentAnalysis.Any(a =>
                         a.Id == s.AnalysisId &&
                         _context.Documents.Any(r =>
                             r.Id == a.DocumentId &&

@@ -263,9 +263,7 @@ function DocumentChat({ document }) {
                                         {item.sources.map((source) => (
                                             <details className="chat-source" key={source.chunkId}>
                                                 <summary>
-                                                    {source.pageNumber != null
-                                                        ? `Page ${source.pageNumber}, chunk ${source.chunkIndex}`
-                                                        : `Chunk ${source.chunkIndex}`}
+                                                     Chunk {source.chunkIndex}
                                                 </summary>
                                                 <p>{source.excerpt}</p>
                                             </details>

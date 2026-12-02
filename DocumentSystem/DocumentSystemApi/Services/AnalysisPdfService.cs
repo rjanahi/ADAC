@@ -1,42 +1,12 @@
 ﻿using DocumentSystemApi.Data;
+using DocumentSystemApi.Dtos;
+using DocumentSystemApi.Dtos.Analysis;
 using Microsoft.EntityFrameworkCore;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using System.Text.Json;
 
 namespace DocumentSystemApi.Services;
-
-//Information required to generate a PDF report
-public class AnalysisPdfData
-{
-    public string DocumentTitle { get; set; } = "";
-    public string AnalysisType { get; set; } = "";
-    public int AnalysisVersion { get; set; }
-    public DateTime GeneratedAt { get; set; }
-
-    public string OverallAssessment { get; set; } = "";
-
-    public int? TotalTests { get; set; }
-    public int? PassedTests { get; set; }
-    public int? FailedTests { get; set; }
-    public int? BlockedTests { get; set; }
-    public int? SkippedTests { get; set; }
-
-    public List<string> KeyRisks { get; set; } = new();
-    public List<string> Recommendations { get; set; } = new();
-    public List<AnalysisPdfFinding> Findings { get; set; } = new();
-}
-
-public class AnalysisPdfFinding
-{
-    public string Title { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string? Severity { get; set; }
-    public string? Category { get; set; }
-    public string? Impact { get; set; }
-    public string? Recommendation { get; set; }
-    public string? SourceLocation { get; set; }
-}
 
 public class AnalysisPdfService
 {
@@ -51,7 +21,7 @@ public class AnalysisPdfService
 
 
     //Retrieve the exact saved analysis selected by the user
-    public async Task<AnalysisPdfData> GetAnalysisPdfDataAsync(
+    public async Task<AnalysisPdfDataDto> GetAnalysisPdfDataAsync(
         Guid analysisId,
         Guid userId)
     {
@@ -63,7 +33,7 @@ public class AnalysisPdfService
 
         //Retrieve the analysis only when its document
         //belongs to the authenticated user
-        var analysis = await _context.DocumentAnalyses
+        var analysis = await _context.DocumentAnalysis
             .Include(a => a.Document)
             .FirstOrDefaultAsync(a =>
                 a.Id == analysisId &&
@@ -91,7 +61,7 @@ public class AnalysisPdfService
             .ToListAsync();
 
         //Convert database records into the PDF report model
-        return new AnalysisPdfData
+        return new AnalysisPdfDataDto
         {
             DocumentTitle = analysis.Document.Title,
             AnalysisType = analysis.AnalysisType,
@@ -113,7 +83,7 @@ public class AnalysisPdfService
             Recommendations =
                 ReadJsonStringList(analysis.Recommendations),
 
-            Findings = findings.Select(f => new AnalysisPdfFinding
+            Findings = findings.Select(f => new AnalysisPdfFindingDto
             {
                 Title = f.Title,
                 Description = f.Description,
@@ -171,7 +141,7 @@ public class AnalysisPdfService
 
 
     //Generate a PDF in memory
-    public byte[] GeneratePdf(AnalysisPdfData analysis)
+    public byte[] GeneratePdf(AnalysisPdfDataDto analysis)
     {
         var document = Document.Create(container =>
         {
@@ -425,7 +395,7 @@ public class AnalysisPdfService
         Guid userId)
     {
         //Retrieve the selected analysis and verify ownership
-        AnalysisPdfData analysis =
+        AnalysisPdfDataDto analysis =
             await GetAnalysisPdfDataAsync(
                 analysisId,
                 userId);

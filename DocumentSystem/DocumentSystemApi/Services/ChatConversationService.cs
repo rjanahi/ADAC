@@ -101,7 +101,15 @@ namespace DocumentSystemApi.Services
             await _context.SaveChangesAsync();
 
             //Return the newly created conversation
-            return ToResponseDto(conversation);
+            return new ChatConversationResponseDto
+                {
+                    Id = conversation.Id,
+                    DocumentId = conversation.DocumentId,
+                    UserId = conversation.UserId,
+                    Title = conversation.Title,
+                    CreatedAt = conversation.CreatedAt,
+                    UpdatedAt = conversation.UpdatedAt
+                };
         }
 
 
@@ -190,19 +198,6 @@ namespace DocumentSystemApi.Services
         }
 
 
-        //Convert a conversation entity into a response DTO
-        private static ChatConversationResponseDto ToResponseDto(
-            ChatConversation conversation)
-        {
-            return new ChatConversationResponseDto
-            {
-                Id = conversation.Id,
-                DocumentId = conversation.DocumentId,
-                UserId = conversation.UserId,
-                Title = conversation.Title,
-                CreatedAt = conversation.CreatedAt,
-                UpdatedAt = conversation.UpdatedAt
-            };
-        }
+
     }
 }

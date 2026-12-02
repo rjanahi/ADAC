@@ -1,4 +1,4 @@
-﻿namespace DocumentSystemApi.Dtos.Analysis
+﻿namespace DocumentSystemApi.Dtos.Document
 {
     //Represents one document chunk found by retrieval
     public class RetrievedChunkDto
@@ -12,13 +12,10 @@
         //The extracted document text
         public string Content { get; set; } = "";
 
-        //Original page number when available
-        public int? PageNumber { get; set; }
+        //The embeddings
+        public string Embedding { get; set; } = null!;
 
-        //Section heading when available
-        public string? SectionTitle { get; set; }
-
-        //Simple keyword relevance score
-        public int Score { get; set; }
+        //Distance
+        public double Distance { get; set; }
     }
 }

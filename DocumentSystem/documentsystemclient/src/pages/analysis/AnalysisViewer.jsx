@@ -124,57 +124,50 @@ function AnalysisViewerContent({
     useEffect(() => {
         let active = true;
 
-        async function loadInitialHistory() {
+        async function loadHistory() {
             try {
                 setLoading(true);
+                setError("");
 
-                //Get all previous analyses for this document
-                const results =
-                    await analysisService.getAnalysisHistory(document.id);
+                const analyses = await analysisService
+                    .getAnalysisHistory(document.id);
+
+                const filteredHistory = analyses.filter(
+                    item => item.analysisType ===
+                        (isQA ? "QA" : "General")
+                );
 
                 if (!active) return;
 
-                //Only show history for the selected document's analysis type
-                const filteredHistory = results.filter(
-                    (item) =>
-                        item.analysisType === (isQA ? "QA" : "General")
-                );
-
                 setHistory(filteredHistory);
 
+                const existingAnalysis = filteredHistory.find(
+                    item => item.status === "Completed"
+                );
 
-                const primaryAnalysis = filteredHistory
-                    .filter(item => item.status === "Completed")
-                    .sort((a, b) => b.version - a.version)[0];
+                if (existingAnalysis) {
+                    const saved = await analysisService
+                        .getAnalysisResult(existingAnalysis.analysisId);
 
-                if (primaryAnalysis) {
-                    const latest = await analysisService.getAnalysisResult(
-                        primaryAnalysis.analysisId
-                    );
-
-                    //Avoid setting state after switching documents
-                    if (!active) return;
-
-                    setAnalysis(latest);
-                } else {
-                    //New document versions have no analysis history yet
-                    setAnalysis(null);
+                    if (active)
+                        setAnalysis(saved);
                 }
 
-
             } catch (err) {
-                if (active) setError(err.message);
+                if (active)
+                    setError(err.message);
             } finally {
-                if (active) setLoading(false);
+                if (active)
+                    setLoading(false);
             }
         }
 
-        loadInitialHistory();
+        loadHistory();
 
-        //Ignore results if the user leaves this page
         return () => {
             active = false;
         };
+
     }, [document.id, isQA]);
 
     //Load document versions when the selected document changes
@@ -431,54 +424,43 @@ function AnalysisViewerContent({
 
             let result;
 
-            //Choose the correct AI analysis service
+            //Generate the appropriate analysis
             if (isQA) {
-
-                //Generate a specialized QA analysis
                 result = await analysisService.generateQAAnalysis(
                     document.id
                 );
-
             } else {
-
-                //Generate a general document analysis
                 result = await analysisService.generateGeneralAnalysis(
                     document.id
                 );
             }
 
-            //Retrieve the complete saved analysis from SQL Server
+            //Verify that the analysis ID was returned
+            if (!result?.analysisId) {
+                throw new Error("No analysis ID was returned.");
+            }
+
+            //Retrieve the saved analysis
             const saved = await analysisService.getAnalysisResult(
                 result.analysisId
             );
 
-            //Display the new analysis
+            //Display the saved analysis
             setAnalysis(saved);
 
+            //Update analysis history
+            setHistory(previous => [
+                saved,
+                ...previous.filter(
+                    item => item.analysisId !== saved.analysisId
+                )
+            ]);
 
-            //Refresh the saved analyses for this document version
-            const updatedHistory =
-                await analysisService.getAnalysisHistory(document.id);
-
-            //Keep only analyses matching this document's type
-            const filteredHistory = updatedHistory.filter(
-                item => item.analysisType === (isQA ? "QA" : "General")
-            );
-
-            //Update the current document's analysis history
-            setHistory(filteredHistory);
-
-            //Find the primary completed analysis
-            const primaryAnalysis = filteredHistory
-                .filter(item => item.status === "Completed")
-                .sort((a, b) => b.version - a.version)[0] ?? null;
-
-            //Immediately update its status in Document Versions
+            //Update the analysis status in Document Versions
             setVersionAnalyses(previous => ({
                 ...previous,
-                [document.id]: primaryAnalysis
+                [document.id]: saved
             }));
-
 
             //Display a success message
             setMessage(
@@ -488,14 +470,13 @@ function AnalysisViewerContent({
             );
 
         } catch (err) {
-
             //Display errors returned by the backend
             setError(err.message);
 
         } finally {
-
-            //Enable the Generate button again
+            //Reset loading states
             setGenerating(false);
+            setLoading(false);
         }
     }
 

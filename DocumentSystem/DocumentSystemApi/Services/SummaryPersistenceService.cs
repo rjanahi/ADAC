@@ -57,7 +57,7 @@ namespace DocumentSystemApi.Services
                     IsolationLevel.Serializable);
 
             //Find the analysis and verify document ownership
-            var analysis = await _context.DocumentAnalyses
+            var analysis = await _context.DocumentAnalysis
                 
                 .FirstOrDefaultAsync(a =>
                     a.Id == analysisId &&

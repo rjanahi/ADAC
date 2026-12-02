@@ -2,7 +2,8 @@
 using System.Text;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
-using DocumentSystemApi.Dtos.Analysis;
+using DocumentSystemApi.Dtos.Document;
+using Microsoft.IdentityModel.Tokens;
 using UglyToad.PdfPig; //for pdf extraction
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -11,7 +12,7 @@ namespace DocumentSystemApi.Services
     public class DocumentExtractionService
     {
         //Main method for extracting text from a document
-        public ExtractionResult ExtractText(
+        public ExtractionResultDto ExtractText(
             string filePath)
         {
             //Check whether the document exists
@@ -35,73 +36,45 @@ namespace DocumentSystemApi.Services
             };
         }
 
-
         //Extract text from a TXT document
-        private ExtractionResult ExtractTxt(
-            string filePath)
+        private ExtractionResultDto ExtractTxt(string filePath)
         {
-            //Read the file using strict UTF-8 decoding
             var encoding = new UTF8Encoding(false, true);
 
-            //Turn from byte to readable string
             string text = encoding.GetString(
                 File.ReadAllBytes(filePath));
 
-            //TXT files do not have real page numbers
-            return new ExtractionResult
+            return new ExtractionResultDto
             {
-                FullText = text,
-
-                Sections = new List<ExtractedSection>
-                {
-                    new ExtractedSection
-                    {
-                        PageNumber = null,
-                        Text = text
-                    }
-                }
+                FullText = text
             };
         }
 
-
         //Extract text from a PDF document
-        private ExtractionResult ExtractPdf(
-            string filePath)
+        private ExtractionResultDto ExtractPdf(string filePath)
         {
-            var result = new ExtractionResult();
-
             var fullText = new StringBuilder();
 
             //Open the PDF file
             using var document = PdfDocument.Open(filePath);
 
-            //Read each page separately
+            //Extract text from every page
             foreach (var page in document.GetPages())
             {
-                //Extract text using PDF content positioning
                 string pageText =
                     ContentOrderTextExtractor.GetText(page);
 
-                //Save the text with its original page number
-                result.Sections.Add(new ExtractedSection
-                {
-                    PageNumber = page.Number,
-                    Text = pageText
-                });
-
-                //Combine all pages into one text result
                 fullText.AppendLine(pageText);
             }
 
-            result.FullText = fullText.ToString();
-
-            return result;
+            return new ExtractionResultDto
+            {
+                FullText = fullText.ToString()
+            };
         }
 
-
-
         //Extract readable text from a Microsoft Word document
-        private ExtractionResult ExtractDocx(string filePath)
+        private ExtractionResultDto ExtractDocx(string filePath)
         {
             //Open the Word document in read-only mode
             using var document =
@@ -149,18 +122,9 @@ namespace DocumentSystemApi.Services
                     "The Word document contains no extractable text.");
 
             //DOCX does not provide reliable page positions
-            return new ExtractionResult
+            return new ExtractionResultDto
             {
-                FullText = text,
-
-                Sections = new List<ExtractedSection>
-            {
-                new ExtractedSection
-                {
-                    PageNumber = null,
-                    Text = text
-                }
-            }
+                FullText = text
             };
         }
     }

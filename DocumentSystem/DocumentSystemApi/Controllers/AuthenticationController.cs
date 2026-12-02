@@ -1,6 +1,4 @@
-﻿using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Cookies;
+﻿
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Antiforgery;
@@ -76,7 +74,7 @@ namespace DocumentSystemApi.Controllers
         [AllowAnonymous]
         [HttpPost("login")] //POST /api/Authentication/login
         public async Task<IActionResult> Login(
-            [FromBody] LoginDto dto)
+    [FromBody] LoginDto dto)
         {
             var user = await _authService.LoginAsync(dto);
 
@@ -88,42 +86,6 @@ namespace DocumentSystemApi.Controllers
                 });
             }
 
-            // Create identity claims
-            var claims = new List<Claim>
-                {
-                    new Claim(
-                        ClaimTypes.NameIdentifier,
-                        user.Id.ToString()
-                    ),
-
-                    new Claim(
-                        ClaimTypes.Name,
-                        user.FullName
-                    ),
-
-                    new Claim(
-                        ClaimTypes.Email,
-                        user.Email
-                    )
-                };
-
-            var identity = new ClaimsIdentity(
-                claims,
-                CookieAuthenticationDefaults.AuthenticationScheme
-            );
-
-            var principal = new ClaimsPrincipal(identity);
-
-            // Create the authentication cookie
-            await HttpContext.SignInAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme,
-                principal,
-                new AuthenticationProperties
-                {
-                    IsPersistent = false
-                }
-            );
-
             return Ok(new
             {
                 message = "Login successful.",
@@ -132,32 +94,26 @@ namespace DocumentSystemApi.Controllers
                 email = user.Email
             });
         }
-
+        
         [Authorize]
         [HttpGet("me")] //GET /api/Authentication/me
         public IActionResult GetCurrentUser()
         {
-            return Ok(new
+            var user = _authService.GetCurrentUser();
+
+            if (user == null)
             {
-                userId = User.FindFirstValue(
-                    ClaimTypes.NameIdentifier
-                ),
+                return Unauthorized();
+            }
 
-                fullName = User.Identity?.Name,
-
-                email = User.FindFirstValue(
-                    ClaimTypes.Email
-                )
-            });
+            return Ok(user);
         }
 
         [Authorize]
         [HttpPost("logout")] //POST /api/Authentication/logout
         public async Task<IActionResult> Logout()
         {
-            await HttpContext.SignOutAsync(
-                CookieAuthenticationDefaults.AuthenticationScheme
-            );
+            await _authService.LogoutAsync();
 
             return Ok(new
             {

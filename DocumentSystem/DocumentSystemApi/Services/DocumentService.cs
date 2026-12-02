@@ -308,11 +308,12 @@ public class DocumentService
             .MaxAsync(d => (int?)d.DocumentVersion) ?? 0;
 
         //The next version is one greater than the latest
-        return checked(latestVersion + 1);
+        return latestVersion + 1;
     }
 
     private static void ValidateFileContent(
-        string path, string extension)
+        string path, 
+        string extension)
     {
         if (extension == ".pdf")
         {

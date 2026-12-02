@@ -1,10 +1,8 @@
 ﻿
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using DocumentSystemApi.Data;
+using Microsoft.EntityFrameworkCore;
+using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace DocumentSystemApi.Services
 {
@@ -14,10 +12,9 @@ namespace DocumentSystemApi.Services
         private readonly HttpClient _httpClient;
         private readonly IConfiguration _configuration;
 
-        //Limit the text sent to the AI for this first version
-        private const int MaxSampleCharacters = 12000;
+        //Limit the text sent to the AI
+        private const int MaxSample = 12000;
 
-        //Constructor: receive dependencies automatically
         public DocumentClassificationService(
             DocumentDbContext context,
             HttpClient httpClient,
@@ -34,19 +31,19 @@ namespace DocumentSystemApi.Services
             Guid userId)
         {
             //Find the document and verify ownership
-            var Document = await _context.Documents
-                .FirstOrDefaultAsync(r =>
-                    r.Id == documentId &&
-                    r.UserId == userId &&
-                    !r.IsArchived);
+            var document = await _context.Documents
+                .FirstOrDefaultAsync(d =>
+                    d.Id == documentId &&
+                    d.UserId == userId &&
+                    !d.IsArchived);
 
             //Reject missing or inaccessible documents
-            if (Document == null)
+            if (document == null)
                 throw new KeyNotFoundException(
                     "Document not found.");
 
             //Classification requires completed text extraction
-            if (Document.Status != "Ready")
+            if (document.Status != "Ready")
                 throw new InvalidOperationException(
                     "Document must be processed first.");
 
@@ -62,34 +59,22 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "No extracted text was found.");
 
-            //Combine chunks into a text sample
-            var sampleBuilder = new StringBuilder();
+            //Combine all chunks into a single string
+            string sample = string.Join(" ", chunks);
 
-            foreach (string chunk in chunks)
+            //Limit the text sent to the AI
+            if (sample.Length > MaxSample)
             {
-                int remaining =
-                    MaxSampleCharacters - sampleBuilder.Length;
-
-                if (remaining <= 0)
-                    break;
-
-                //Append only the amount that fits
-                sampleBuilder.AppendLine(
-                    chunk.Length <= remaining
-                        ? chunk
-                        : chunk[..remaining]
-                );
+                sample = sample[..MaxSample];
             }
-
-            string sample = sampleBuilder.ToString();
 
             //Ask the AI to classify the extracted text
             string documentType =
                 await RequestClassificationAsync(sample);
 
             //Update the document classification in SQL Server
-            Document.DocumentType = documentType;
-            Document.UpdatedAt = DateTimeOffset.UtcNow;
+            document.DocumentType = documentType;
+            document.UpdatedAt = DateTimeOffset.UtcNow;
 
             await _context.SaveChangesAsync();
 
@@ -111,8 +96,9 @@ namespace DocumentSystemApi.Services
 
             //Read the model name from appsettings.json
             string model =
-                _configuration["OpenAI:Model"]
-                ?? "gpt-6-luna";
+                _configuration["OpenAI:Luna"] ?? 
+                throw new InvalidOperationException(
+                    "Classification model is not configured.");
 
             //Build the AI request
             var requestBody = new
@@ -180,8 +166,7 @@ namespace DocumentSystemApi.Services
             request.Content = JsonContent.Create(requestBody);
 
             //Send the request and wait for the response
-            using var response =
-                await _httpClient.SendAsync(request);
+            using var response = await _httpClient.SendAsync(request);
 
             //Reject failed API responses
             if (!response.IsSuccessStatusCode)
@@ -192,7 +177,8 @@ namespace DocumentSystemApi.Services
 
             //Read the API response as JSON
             using var json = JsonDocument.Parse(
-                await response.Content.ReadAsStringAsync());
+                await response.Content.ReadAsStringAsync()
+                );
 
             JsonElement root = json.RootElement;
 
@@ -205,33 +191,35 @@ namespace DocumentSystemApi.Services
             }
 
             //Locate the text returned by the model
-            foreach (var output in root.GetProperty("output")
-                .EnumerateArray())
+            foreach (var output in root.GetProperty("output").EnumerateArray())
             {
                 if (output.GetProperty("type").GetString()
                     != "message")
                     continue;
 
-                foreach (var content in output
-                    .GetProperty("content").EnumerateArray())
+                foreach (var content in output.GetProperty("content").EnumerateArray())
                 {
                     if (content.GetProperty("type").GetString()
                         != "output_text")
                         continue;
 
                     //Parse the classification JSON
-                    string? result = content
-                        .GetProperty("text").GetString();
+                    string? result = content.GetProperty("text").GetString();
 
-                    using var classification =
-                        JsonDocument.Parse(result!);
+                    //Ignore empty responses
+                    if (string.IsNullOrWhiteSpace(result))
+                        continue;
 
-                    string? documentType = classification
-                        .RootElement
-                        .GetProperty("documentType")
-                        .GetString();
+                    //Deserialize the JSON into a classification DTO
+                    var classification =
+                        JsonSerializer.Deserialize<DocumentClassificationDto>(
+                            result,
+                            new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-                    //Validate the result before saving it
+                    //Extract the document type value
+                    string? documentType = classification?.DocumentType;
+
+                    //Validate the result before returning it
                     if (documentType is "General" or "QA")
                         return documentType;
                 }

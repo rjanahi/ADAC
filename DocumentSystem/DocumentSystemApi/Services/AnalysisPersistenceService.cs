@@ -56,7 +56,7 @@ namespace DocumentSystemApi.Services
                     "Document must be processed first.");
 
             //Get the latest analysis version
-            int latestVersion = await _context.DocumentAnalyses
+            int latestVersion = await _context.DocumentAnalysis
                 .Where(a =>
                     a.DocumentId == documentId &&
                     a.AnalysisType == "General")
@@ -96,7 +96,7 @@ namespace DocumentSystemApi.Services
             };
 
             //Add the parent record to EF Core
-            _context.DocumentAnalyses.Add(analysis);
+            _context.DocumentAnalysis.Add(analysis);
 
             //Convert each AI finding into a database record
             foreach (var finding in
@@ -175,7 +175,7 @@ namespace DocumentSystemApi.Services
                     "Document must be classified as QA.");
 
             //Find the latest QA analysis version
-            int latestVersion = await _context.DocumentAnalyses
+            int latestVersion = await _context.DocumentAnalysis
                 .Where(a =>
                     a.DocumentId == documentId &&
                     a.AnalysisType == "QA")
@@ -235,7 +235,7 @@ namespace DocumentSystemApi.Services
             };
 
             //Add the analysis record to Entity Framework
-            _context.DocumentAnalyses.Add(analysis);
+            _context.DocumentAnalysis.Add(analysis);
 
             //Loop through the findings returned by the AI
             foreach (var finding in

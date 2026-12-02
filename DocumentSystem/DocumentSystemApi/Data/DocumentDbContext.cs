@@ -16,7 +16,7 @@ public partial class DocumentDbContext : DbContext
 
     public virtual DbSet<Document> Documents { get; set; }
 
-    public virtual DbSet<DocumentAnalysis> DocumentAnalyses { get; set; }
+    public virtual DbSet<DocumentAnalysis> DocumentAnalysis { get; set; }
 
     public virtual DbSet<DocumentChunk> DocumentChunks { get; set; }
 
@@ -110,26 +110,26 @@ public partial class DocumentDbContext : DbContext
 
         modelBuilder.Entity<DocumentAnalysis>(entity =>
         {
-            entity.HasIndex(e => e.DocumentId, "IX_DocumentAnalyses_DocumentId");
+            entity.HasIndex(e => e.DocumentId, "IX_DocumentAnalysis_DocumentId");
 
-            entity.HasIndex(e => new { e.DocumentId, e.AnalysisType, e.Version }, "UQ_DocumentAnalyses_Document_Type_Version").IsUnique();
+            entity.HasIndex(e => new { e.DocumentId, e.AnalysisType, e.Version }, "UQ_DocumentAnalysis_Document_Type_Version").IsUnique();
 
-            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_DocumentAnalyses_Id");
+            entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_DocumentAnalysis_Id");
             entity.Property(e => e.AnalysisType)
                 .HasMaxLength(20)
-                .HasDefaultValue("General", "DF_DocumentAnalyses_AnalysisType");
-            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetimeoffset())", "DF_DocumentAnalyses_CreatedAt");
+                .HasDefaultValue("General", "DF_DocumentAnalysis_AnalysisType");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetimeoffset())", "DF_DocumentAnalysis_CreatedAt");
             entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
             entity.Property(e => e.ModelName).HasMaxLength(100);
             entity.Property(e => e.Status)
                 .HasMaxLength(30)
-                .HasDefaultValue("Pending", "DF_DocumentAnalyses_Status");
-            entity.Property(e => e.Version).HasDefaultValue(1, "DF_DocumentAnalyses_Version");
+                .HasDefaultValue("Pending", "DF_DocumentAnalysis_Status");
+            entity.Property(e => e.Version).HasDefaultValue(1, "DF_DocumentAnalysis_Version");
 
-            entity.HasOne(d => d.Document).WithMany(p => p.DocumentAnalyses)
+            entity.HasOne(d => d.Document).WithMany(p => p.DocumentAnalysis)
                 .HasForeignKey(d => d.DocumentId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_DocumentAnalyses_Documents");
+                .HasConstraintName("FK_DocumentAnalysis_Documents");
         });
 
         modelBuilder.Entity<DocumentChunk>(entity =>
@@ -138,12 +138,12 @@ public partial class DocumentDbContext : DbContext
 
             entity.Property(e => e.Id).HasDefaultValueSql("(newid())", "DF_DocumentChunks_Id");
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetimeoffset())", "DF_DocumentChunks_CreatedAt");
-            entity.Property(e => e.SectionTitle).HasMaxLength(255);
-
             entity.HasOne(d => d.Document).WithMany(p => p.DocumentChunks)
                 .HasForeignKey(d => d.DocumentId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_DocumentChunks_Documents");
+            entity.Property(e => e.EmbeddingModel)
+                 .HasMaxLength(100);
         });
 
         modelBuilder.Entity<DocumentFinding>(entity =>
@@ -161,7 +161,7 @@ public partial class DocumentDbContext : DbContext
             entity.HasOne(d => d.Analysis).WithMany(p => p.DocumentFindings)
                 .HasForeignKey(d => d.AnalysisId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_DocumentFindings_DocumentAnalyses");
+                .HasConstraintName("FK_DocumentFindings_DocumentAnalysis");
         });
 
         modelBuilder.Entity<GeneratedSummary>(entity =>
@@ -185,7 +185,7 @@ public partial class DocumentDbContext : DbContext
             entity.HasOne(d => d.Analysis).WithMany(p => p.GeneratedSummaries)
                 .HasForeignKey(d => d.AnalysisId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
-                .HasConstraintName("FK_GeneratedSummaries_DocumentAnalyses");
+                .HasConstraintName("FK_GeneratedSummaries_DocumentAnalysis");
         });
 
         modelBuilder.Entity<User>(entity =>

@@ -1,8 +1,13 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using DocumentSystemApi.Data;
-using DocumentSystemApi.Models;
+﻿using DocumentSystemApi.Data;
+using DocumentSystemApi.Dtos;
 using DocumentSystemApi.Dtos.Auth;
+using DocumentSystemApi.Models;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+
 
 namespace DocumentSystemApi.Services
 {
@@ -10,13 +15,16 @@ namespace DocumentSystemApi.Services
     {
         private readonly DocumentDbContext _context;
         private readonly IPasswordHasher<User> _passwordHasher;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         public SystemAuthenticationService(
             DocumentDbContext context,
-            IPasswordHasher<User> passwordHasher)
+            IPasswordHasher<User> passwordHasher,
+            IHttpContextAccessor httpContextAccessor)
         {
             _context = context;
             _passwordHasher = passwordHasher;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         //Register
@@ -63,6 +71,14 @@ namespace DocumentSystemApi.Services
         //Login
         public async Task<User?> LoginAsync(LoginDto dto)
         {
+            var httpContext = _httpContextAccessor.HttpContext;
+
+            if (httpContext == null)
+            {
+                throw new InvalidOperationException(
+                    "HTTP context is unavailable.");
+            }
+
             string email = dto.Email.Trim().ToLowerInvariant();
 
             // Find the user
@@ -88,8 +104,89 @@ namespace DocumentSystemApi.Services
                 return null;
             }
 
-            // Return user
+            // Create identity claims
+            var claims = new List<Claim>
+            {
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    user.Id.ToString()
+                ),
+
+                new Claim(
+                    ClaimTypes.Name,
+                    user.FullName
+                ),
+
+                new Claim(
+                    ClaimTypes.Email,
+                    user.Email
+                )
+            };
+
+            var identity = new ClaimsIdentity(
+                claims,
+                CookieAuthenticationDefaults.AuthenticationScheme
+            );
+
+            var principal = new ClaimsPrincipal(identity);
+
+            // Create the authentication cookie
+            await httpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                principal,
+                new AuthenticationProperties
+                {
+                    IsPersistent = false
+                }
+            );
+
             return user;
+        }
+
+        //Get current user
+        public CurrentUserDto? GetCurrentUser()
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+
+            if (httpContext == null)
+            {
+                throw new InvalidOperationException(
+                    "HTTP context is unavailable.");
+            }
+
+            var user = httpContext.User;
+
+            var userId = user.FindFirstValue(
+                ClaimTypes.NameIdentifier
+            );
+
+            if (userId == null)
+            {
+                return null;
+            }
+
+            return new CurrentUserDto
+            {
+                UserId = userId,
+                FullName = user.Identity?.Name,
+                Email = user.FindFirstValue(ClaimTypes.Email)
+            };
+        }
+
+        //Logout
+        public async Task LogoutAsync()
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+
+            if (httpContext == null)
+            {
+                throw new InvalidOperationException(
+                    "HTTP context is unavailable.");
+            }
+
+            await httpContext.SignOutAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme
+            );
         }
     }
 }

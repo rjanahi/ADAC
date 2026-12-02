@@ -4,6 +4,7 @@ using DocumentSystemApi.Data;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using DocumentSystemApi.Dtos.Summary;
+using DocumentFormat.OpenXml.Drawing;
 
 namespace DocumentSystemApi.Services
 {
@@ -48,7 +49,7 @@ namespace DocumentSystemApi.Services
             }
 
             //Find the analysis and verify document ownership
-            var analysis = await _context.DocumentAnalyses
+            var analysis = await _context.DocumentAnalysis
                 
                 .Where(a =>
                     a.Id == analysisId &&
@@ -78,7 +79,6 @@ namespace DocumentSystemApi.Services
 
             //Retrieve individual findings for the analysis
             var findings = await _context.DocumentFindings
-                
                 .Where(f => f.AnalysisId == analysisId)
                 .OrderBy(f => f.CreatedAt)
                 .Select(f => new
@@ -147,8 +147,10 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "OpenAI API key is not configured.");
 
-            //Read the model name from appsettings.json
-            string? model = _configuration["OpenAI:Model"];
+            //Get the model
+            string model = _configuration["OpenAI:Luna"] ??
+                throw new InvalidOperationException("Summary model is not configured.");
+            
 
             if (string.IsNullOrWhiteSpace(model))
                 throw new InvalidOperationException(

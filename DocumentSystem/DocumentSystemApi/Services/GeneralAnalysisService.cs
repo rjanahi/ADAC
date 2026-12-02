@@ -73,9 +73,7 @@ namespace DocumentSystemApi.Services
                     break;
 
                 //Include the source location for references
-                string location = chunk.PageNumber.HasValue
-                    ? $"Page {chunk.PageNumber.Value}"
-                    : $"Chunk {chunk.ChunkIndex}";
+                string location = $"Chunk {chunk.ChunkIndex}";
 
                 string section =
                     $"[{location}]\n{chunk.Content}\n\n";
@@ -110,10 +108,9 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "OpenAI API key is not configured.");
 
-            //Use the model configured in appsettings.json
-            string model =
-                _configuration["OpenAI:Model"]
-                ?? "gpt-6-luna";
+            //Use the configured model
+            string? model =
+                _configuration["OpenAI:Sol"];
 
             //Define the JSON structure expected from the AI
             var findingSchema = new

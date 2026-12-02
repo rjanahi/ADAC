@@ -19,9 +19,10 @@ public partial class ChatConversation
 
     public bool IsArchived { get; set; }
 
-    public virtual ICollection<ChatMessage> ChatMessages { get; set; } = new List<ChatMessage>();
-
     public virtual Document Document { get; set; } = null!;
 
     public virtual User User { get; set; } = null!;
+
+    public virtual ICollection<ChatMessage> ChatMessages { get; set; } = new List<ChatMessage>();
+
 }

@@ -34,9 +34,7 @@ public partial class Document
 
     public virtual ICollection<ChatConversation> ChatConversations { get; set; } = new List<ChatConversation>();
 
-    public virtual ICollection<DocumentAnalysis> DocumentAnalyses { get; set; } = new List<DocumentAnalysis>();
+    public virtual ICollection<DocumentAnalysis> DocumentAnalysis { get; set; } = new List<DocumentAnalysis>();
 
     public virtual ICollection<DocumentChunk> DocumentChunks { get; set; } = new List<DocumentChunk>();
-
-    public virtual ICollection<ProcessingJob> ProcessingJobs { get; set; } = new List<ProcessingJob>();
 }

@@ -2,6 +2,7 @@
 using DocumentSystemApi.Data;
 using DocumentSystemApi.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace DocumentSystemApi.Services
 {
@@ -9,17 +10,23 @@ namespace DocumentSystemApi.Services
     {
         private readonly DocumentDbContext _context;
         private readonly DocumentExtractionService _extractionService;
+        private readonly EmbeddingService _embeddingService;
 
-        //Maximum number of characters in each chunk
-        private const int ChunkSize = 1000;
+        //Maximum number of words in each chunk
+        private const int WordsPerChunk = 300;
+
+        //Number of words shared between consecutive chunks
+        private const int ChunkOverlap = 50;
 
         //Constructor: receive services through dependency injection
         public DocumentProcessingService(
             DocumentDbContext context,
-            DocumentExtractionService extractionService)
+            DocumentExtractionService extractionService,
+            EmbeddingService embeddingService)
         {
             _context = context;
             _extractionService = extractionService;
+            _embeddingService = embeddingService;
         }
 
         //Process an uploaded document and save its text as chunks
@@ -63,36 +70,39 @@ namespace DocumentSystemApi.Services
                     throw new InvalidDataException(
                         "No readable text was found.");
 
+                //Divide the extracted text into smaller chunks
+                var parts = SplitIntoChunks(extraction.FullText);
+
+                //Generate embeddings for all document chunks
+                var embeddings = await _embeddingService
+                    .GenerateEmbeddingsAsync(parts);
+
+                //Retrieve the embedding model
+                string embeddingModel = _embeddingService.GetEmbeddingModel();
+
                 //Prepare the new chunks
                 var newChunks = new List<DocumentChunk>();
 
                 int chunkIndex = 0;
 
-                //Process each extracted page or section
-                foreach (var section in extraction.Sections)
+                //Create a database record for each chunk
+                foreach (string part in parts)
                 {
-                    //Divide this section into smaller text chunks
-                    var parts = SplitIntoChunks(section.Text);
-
-                    foreach (string part in parts)
+                    var chunk = new DocumentChunk
                     {
-                        //Create a chunk connected to the Document
-                        newChunks.Add(new DocumentChunk
-                        {
-                            Id = Guid.NewGuid(),
-                            DocumentId = document.Id,
-                            ChunkIndex = chunkIndex,
-                            Content = part,
-                            PageNumber = section.PageNumber,
-                            SectionTitle = null,
-                            CreatedAt = DateTimeOffset.UtcNow
-                        });
+                        Id = Guid.NewGuid(),
+                        DocumentId = document.Id,
+                        ChunkIndex = chunkIndex,
+                        Content = part,
+                        Embedding = JsonSerializer.Serialize(embeddings[chunkIndex]),
+                        EmbeddingModel = embeddingModel,
+                        CreatedAt = DateTimeOffset.UtcNow
+                    };
 
-                        //Give the next chunk a new index
-                        chunkIndex++;
-                    }
+                    newChunks.Add(chunk);
+
+                    chunkIndex++;
                 }
-
 
                 //Find any previous chunks for this document
                 var oldChunks = await _context.DocumentChunks
@@ -142,51 +152,40 @@ namespace DocumentSystemApi.Services
             }
         }
 
-        //Split text into smaller pieces
+        //Split text into smaller overlapping chunks
         private static List<string> SplitIntoChunks(string text)
         {
             var chunks = new List<string>();
 
-            //Ignore empty sections
+            //Ignore if empty
             if (string.IsNullOrWhiteSpace(text))
                 return chunks;
 
-            int position = 0;
+            //Split the text into individual words
+            string[] words = text.Split(
+                (char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries);
 
-            //Keep reading until the full text has been processed
-            while (position < text.Length)
+            //Calculate the distance between consecutive chunks
+            int step = WordsPerChunk - ChunkOverlap;
+
+            //Create overlapping chunks
+            for (int i = 0; i < words.Length; i += step)
             {
-                //Calculate how many characters remain
-                int remaining = text.Length - position;
+                //Get the words for the current chunk
+                var chunkWords = words
+                    .Skip(i)
+                    .Take(WordsPerChunk);
 
-                //Read at most 1000 characters
-                int length = Math.Min(ChunkSize, remaining);
+                //Join the words back into a single string
+                string chunk = string.Join(" ", chunkWords);
 
-                //Get the next piece of text
-                string chunk = text.Substring(position, length);
+                //Add the chunk to the list
+                chunks.Add(chunk);
 
-                //Avoid breaking words when possible
-                if (length < remaining)
-                {
-                    int lastSpace = chunk.LastIndexOf(' ');
-
-                    //Only split at a space if it is reasonably close
-                    if (lastSpace > length / 2)
-                    {
-                        length = lastSpace + 1;
-                        chunk = text.Substring(position, length);
-                    }
-                }
-
-                //Remove surrounding whitespace
-                chunk = chunk.Trim();
-
-                //Save nonempty chunks
-                if (!string.IsNullOrWhiteSpace(chunk))
-                    chunks.Add(chunk);
-
-                //Move forward by the consumed characters
-                position += length;
+                //Stop when the end of the document is reached
+                if (i + WordsPerChunk >= words.Length)
+                    break;
             }
 
             return chunks;
