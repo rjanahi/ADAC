@@ -8,7 +8,7 @@ export default defineConfig({
         port: 54824,
         proxy: {
             '/api': {
-                target: 'https://localhost:7127',
+                target: 'https://documentsystemapi.azurewebsites.net',
                 changeOrigin: true,
                 secure: false,
             },
