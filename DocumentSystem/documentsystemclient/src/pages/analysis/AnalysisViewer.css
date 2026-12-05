@@ -10,9 +10,6 @@
     --adac-shadow: 0 8px 30px rgba(29, 54, 93, 0.045);
     box-sizing: border-box;
     width: 100%;
-    max-width: 1700px;
-    min-height: 100vh;
-    margin: 0 auto;
     padding: clamp(18px, 3.5vw, 44px);
     background: var(--adac-canvas);
     color: var(--adac-ink);
@@ -65,7 +62,39 @@
         overflow-wrap: anywhere;
     }
 
-/* Only style the analysis area's actions, not DocumentChat's controls. */
+
+.analysis-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+@media (max-width: 700px) {
+    .analysis-header-actions {
+        flex-direction: column;
+        width: 100%;
+    }
+
+        .analysis-header-actions .selectModel,
+        .analysis-header-actions button {
+            width: 100%;
+        }
+}
+
+
+.analysis-page .analysis-header .back-button::before {
+    content: "←";
+    font-size: 17px;
+    line-height: 1;
+}
+
+.analysis-page .analysis-header .back-button:hover:not(:disabled) {
+    background: transparent;
+    color: #ffffff;
+    box-shadow: none;
+    transform: none;
+}
+
 .analysis-page .analysis-header button,
 .analysis-page .analysis-panel button {
     display: inline-flex;
@@ -128,18 +157,171 @@
     font-size: 13px;
 }
 
-    .analysis-page .analysis-header .back-button::before {
-        content: "←";
-        font-size: 17px;
-        line-height: 1;
+.analysis-page .analysis-header .analysis-header-actions > select {
+    min-width: 155px;
+    min-height: 42px;
+    max-width: 100%;
+    padding: 10px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    background: #203e69;
+    color: #ffffff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    outline: none;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.analysis-page .analysis-header .analysis-header-actions > select:hover:not(:disabled) {
+    background: #294c7d;
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.analysis-page .analysis-header .analysis-header-actions > select:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 3px;
+}
+
+    .analysis-page .analysis-header .analysis-header-actions > select:disabled {
+        opacity: 0.52;
+        cursor: not-allowed;
     }
 
-    .analysis-page .analysis-header .back-button:hover:not(:disabled) {
-        background: transparent;
-        color: #ffffff;
-        box-shadow: none;
-        transform: none;
+.analysis-page .document-version-analysis {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    gap: 12px;
+    padding-top: 14px;
+    margin-top: 4px;
+    border-top: 1px solid var(--adac-border);
+}
+
+/* List of saved analyses */
+.analysis-page .analysis-version-history {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+}
+
+/* Individual saved analysis */
+.analysis-page .analysis-version-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--adac-border);
+    border-radius: 12px;
+    background: var(--adac-surface);
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+    .analysis-page .analysis-version-item:hover {
+        border-color: #c8d9f4;
+        background: #f8fbff;
     }
+
+    /* Analysis information */
+    .analysis-page .analysis-version-item > div:first-child {
+        flex: 1 1 160px;
+        min-width: 0;
+    }
+
+    .analysis-page .analysis-version-item strong {
+        display: block;
+        margin-bottom: 6px;
+        color: var(--adac-ink);
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .analysis-page .analysis-version-item p {
+        margin: 3px 0;
+        color: var(--adac-muted);
+        font-size: 12px;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+/* View a previously generated analysis */
+.analysis-page .analysis-panel .analysis-version-item button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 1px solid #d4e3fc;
+    border-radius: 9px;
+    background: #eef5ff;
+    color: #1d56b5;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+    .analysis-page .analysis-panel .analysis-version-item button:hover:not(:disabled) {
+        border-color: #b4cffb;
+        background: #e1edff;
+        box-shadow: none;
+    }
+
+    .analysis-page .analysis-panel .analysis-version-item button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+/* Highlight the currently displayed analysis */
+.analysis-page .analysis-version-item:has(.document-analysis-current) {
+    border-color: #93b9f5;
+    border-left: 4px solid var(--adac-primary);
+    background: #f0f6ff;
+}
+
+.analysis-page .analysis-version-item .document-analysis-current {
+    flex: 0 0 auto;
+    padding: 6px 11px;
+    border-color: #cee0ff;
+    background: #e4efff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 750;
+}
+
+/* Responsive analysis history */
+@media (max-width: 700px) {
+
+    .analysis-page .analysis-header > select {
+        width: 100%;
+    }
+
+    .analysis-page .document-version-analysis {
+        flex: 0 1 auto;
+        width: 100%;
+    }
+
+    .analysis-page .analysis-version-item {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px;
+    }
+
+        .analysis-page .analysis-version-item > div:first-child {
+            flex: 0 1 auto;
+            width: 100%;
+        }
+
+    .analysis-page .analysis-panel .analysis-version-item button {
+        width: 100%;
+    }
+}
 
 .analysis-saved-label {
     display: inline-flex;

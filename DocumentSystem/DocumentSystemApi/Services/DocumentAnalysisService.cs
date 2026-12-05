@@ -31,68 +31,78 @@ namespace DocumentSystemApi.Services
         public async Task<DocumentAnalysis> GenerateAnalysisAsync(
             Guid documentId,
             Guid userId,
-            string analysisType)
+            string analysisType,
+            string modelName)
         {
             //Validate the analysis type
             if (analysisType is not ("General" or "QA"))
                 throw new ArgumentException("Invalid analysis type.");
 
-            //Check whether an analysis already exists
+            //Get the configured AI model
+            string model = modelName switch
+            {
+                "gpt-Luna" => _configuration["OpenAI:Luna"],
+                "gpt-Terra" => _configuration["OpenAI:Terra"],
+                "gpt-Sol" => _configuration["OpenAI:Sol"],
+                _ => throw new ArgumentException("Invalid AI model.")
+            } ?? throw new InvalidOperationException(
+                "AI model is not configured.");
+
+            //Check whether this model has already analyzed the document
             var existingAnalysis = await GetExistingAnalysisAsync(
                 documentId,
                 userId,
-                analysisType);
+                analysisType,
+                model);
 
             //Return the existing analysis if available
             if (existingAnalysis != null)
                 return existingAnalysis;
-
-            //Get the configured AI model
-            string modelName =
-                _configuration["OpenAI:Luna"] ??
-                throw new InvalidOperationException(
-                    "Analysis model is not configured.");
 
             //Generate and save a General analysis
             if (analysisType == "General")
             {
                 var result = await _generalAnalysisService.AnalyzeAsync(
                     documentId,
-                    userId);
+                    userId,
+                    model);
 
                 return await _persistenceService.SaveGeneralAnalysisAsync(
                     documentId,
                     userId,
                     result,
-                    modelName);
+                    model);
             }
+
             //Generate and save a QA analysis
             else
             {
                 var result = await _qaAnalysisService.AnalyzeAsync(
                     documentId,
-                    userId);
+                    userId, 
+                    model);
 
                 return await _persistenceService.SaveQAAnalysisAsync(
                     documentId,
                     userId,
                     result,
-                    modelName);
+                    model);
             }
         }
 
-        //Retrieve an existing completed analysis
+        //Retrieve an existing completed analysis for a specific model
         private async Task<DocumentAnalysis?> GetExistingAnalysisAsync(
-             Guid documentId,
+            Guid documentId,
             Guid userId,
-            string analysisType)
+            string analysisType,
+            string modelName)
         {
-            //return the analysis
             return await _context.DocumentAnalysis
                 .AsNoTracking()
                 .Where(a =>
                     a.DocumentId == documentId &&
                     a.AnalysisType == analysisType &&
+                    a.ModelName == modelName &&
                     a.Status == "Completed" &&
                     _context.Documents.Any(d =>
                         d.Id == a.DocumentId &&

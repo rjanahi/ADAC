@@ -6,14 +6,14 @@ const API_URL = "/api/Analysis";
 export const analysisService = {
 
     //Generate a new general analysis for a document
-    async generateGeneralAnalysis(documentId) {
+    async generateGeneralAnalysis(documentId, modelName) {
 
         //Get a CSRF token for this authenticated session
         const csrfToken = await getCsrfToken();
 
         //Ask the backend to generate and save an analysis
         const response = await fetch(
-            `${API_URL}/${documentId}/general`,
+            `${API_URL}/${documentId}/general/${modelName}`,
             {
                 method: "POST",
 
@@ -43,14 +43,14 @@ export const analysisService = {
 
 
     //Generate a specialized QA analysis for a document
-    async generateQAAnalysis(documentId) {
+    async generateQAAnalysis(documentId, modelName) {
 
         //Get the CSRF token for the authenticated user
         const csrfToken = await getCsrfToken();
 
         //Send the QA analysis request to the C# backend
         const response = await fetch(
-            `${API_URL}/${documentId}/qa`,
+            `${API_URL}/${documentId}/qa/${modelName}`,
             {
                 method: "POST",
 

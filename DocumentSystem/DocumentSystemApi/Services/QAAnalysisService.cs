@@ -33,7 +33,8 @@ namespace DocumentSystemApi.Services
         //Analyze a QA document belonging to the user
         public async Task<QAAnalysisResultDto> AnalyzeAsync(
             Guid documentId,
-            Guid userId)
+            Guid userId, 
+            string model)
         {
             //Find the document and check ownership
             var Document = await _context.Documents
@@ -99,13 +100,13 @@ namespace DocumentSystemApi.Services
 
             //Send the prepared text to the AI
             return await RequestQAAnalysisAsync(
-                textBuilder.ToString());
+                textBuilder.ToString(),  model);
         }
 
 
         //Send QA text to OpenAI and return structured analysis
         private async Task<QAAnalysisResultDto>
-            RequestQAAnalysisAsync(string documentText)
+            RequestQAAnalysisAsync(string documentText, string model)
         {
             //Read the secret API key from configuration
             string? apiKey =
@@ -116,9 +117,6 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "OpenAI API key is not configured.");
 
-            //Use the configured model
-            string? model =
-                _configuration["OpenAI:Sol"];
 
             if (string.IsNullOrWhiteSpace(model))
                 throw new InvalidOperationException(

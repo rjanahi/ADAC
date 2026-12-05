@@ -31,13 +31,6 @@ namespace DocumentSystemApi.Services
             if (result == null)
                 throw new ArgumentNullException(nameof(result));
 
-            //Start a database transaction
-            //Serializable helps protect version numbering
-            //when multiple requests run at the same time
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    IsolationLevel.Serializable);
-
             //Find the document and confirm ownership
             var Document = await _context.Documents
                 .FirstOrDefaultAsync(r =>
@@ -70,7 +63,7 @@ namespace DocumentSystemApi.Services
             var now = DateTimeOffset.UtcNow;
 
             //Combine the overview and overall assessment
-            //because our existing table has no Overview column
+            //because our table has no Overview column
             string assessment =
                 $"Overview:\n{result.Overview}\n\n" +
                 $"Overall Assessment:\n{result.OverallAssessment}";
@@ -127,9 +120,6 @@ namespace DocumentSystemApi.Services
             //Save the analysis and its findings together
             await _context.SaveChangesAsync();
 
-            //Commit the transaction only if saving succeeds
-            await transaction.CommitAsync();
-
             //Return the saved analysis
             return analysis;
         }
@@ -145,11 +135,6 @@ namespace DocumentSystemApi.Services
             //Check that the AI returned an analysis
             if (result == null)
                 throw new ArgumentNullException(nameof(result));
-
-            //Start a transaction to save all changes together
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    IsolationLevel.Serializable);
 
             //Find the document and verify its owner
             var Document = await _context.Documents
@@ -278,9 +263,6 @@ namespace DocumentSystemApi.Services
 
             //Save the analysis and findings to SQL Server
             await _context.SaveChangesAsync();
-
-            //Commit only after all records are saved successfully
-            await transaction.CommitAsync();
 
             //Return the saved analysis
             return analysis;

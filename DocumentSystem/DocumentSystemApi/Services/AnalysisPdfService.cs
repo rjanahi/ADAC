@@ -31,9 +31,9 @@ public class AnalysisPdfService
                 "Invalid analysis or user identifier.");
         }
 
-        //Retrieve the analysis only when its document
-        //belongs to the authenticated user
+        //Retrieve the analysis
         var analysis = await _context.DocumentAnalysis
+            .AsNoTracking()
             .Include(a => a.Document)
             .FirstOrDefaultAsync(a =>
                 a.Id == analysisId &&
@@ -79,9 +79,8 @@ public class AnalysisPdfService
             BlockedTests = analysis.BlockedTests,
             SkippedTests = analysis.SkippedTests,
 
-            KeyRisks = ReadJsonStringList(analysis.KeyRisks),
-            Recommendations =
-                ReadJsonStringList(analysis.Recommendations),
+            KeyRisks = JsonSerializer.Deserialize<List<string>>(analysis.KeyRisks) ?? new List<string>(),
+            Recommendations = JsonSerializer.Deserialize<List<string>>(analysis.Recommendations) ?? new List<string>(),
 
             Findings = findings.Select(f => new AnalysisPdfFindingDto
             {
@@ -94,49 +93,6 @@ public class AnalysisPdfService
                 SourceLocation = f.SourceLocation
             }).ToList()
         };
-    }
-
-
-    //Convert stored JSON arrays into lists for the PDF
-    private static List<string> ReadJsonStringList(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<string>();
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-
-            //Expect a JSON array of strings
-            if (document.RootElement.ValueKind != JsonValueKind.Array)
-            {
-                return new List<string>();
-            }
-
-            var results = new List<string>();
-
-            foreach (var item in document.RootElement.EnumerateArray())
-            {
-                if (item.ValueKind == JsonValueKind.String)
-                {
-                    string? value = item.GetString();
-
-                    if (!string.IsNullOrWhiteSpace(value))
-                    {
-                        results.Add(value);
-                    }
-                }
-            }
-
-            return results;
-        }
-        catch (JsonException)
-        {
-            //Malformed JSON cannot be rendered as a list
-            return new List<string>();
-        }
     }
 
 

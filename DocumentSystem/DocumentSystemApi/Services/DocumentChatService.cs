@@ -165,9 +165,8 @@ namespace DocumentSystemApi.Services
                     latestAnalysis.SkippedTests,
 
                     //Deserialize the saved risk and recommendation lists
-                    KeyRisks = ParseJsonList(latestAnalysis.KeyRisks),
-                    Recommendations = ParseJsonList(
-                        latestAnalysis.Recommendations)
+                    KeyRisks = JsonSerializer.Deserialize<List<string>>(latestAnalysis.KeyRisks) ?? new List<string>(),
+                    Recommendations = JsonSerializer.Deserialize<List<string>>(latestAnalysis.Recommendations) ?? new List<string>()
                 };
 
 
@@ -547,26 +546,5 @@ namespace DocumentSystemApi.Services
                 ? trimmed
                 : trimmed[..maxLength];
         }
-
-        //Convert a saved JSON array into a list of strings
-        private static List<string> ParseJsonList(string? json)
-        {
-            //Return an empty list when no JSON is stored
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<string>();
-
-            try
-            {
-                //Deserialize the JSON list
-                return JsonSerializer.Deserialize<List<string>>(json)
-                    ?? new List<string>();
-            }
-            catch (JsonException)
-            {
-                //Treat malformed saved JSON as unavailable
-                return new List<string>();
-            }
-        }
-
     }
 }

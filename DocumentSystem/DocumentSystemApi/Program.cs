@@ -68,7 +68,12 @@ builder.Services.AddHttpClient<DocumentClassificationService>();
 builder.Services.AddScoped<DocumentAnalysisService>();
 
 //AI general document analysis service
-builder.Services.AddHttpClient<GeneralAnalysisService>();
+builder.Services.AddHttpClient<GeneralAnalysisService>(
+     client =>
+     {
+         //Maximum time allowed for one AI analysis request
+         client.Timeout = TimeSpan.FromSeconds(120);
+     });
 
 //Specialized QA analysis service
 builder.Services.AddHttpClient<QAAnalysisService>(

@@ -1,6 +1,7 @@
 ﻿using DocumentSystemApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -45,26 +46,31 @@ namespace DocumentSystemApi.Controllers
 
 
         //Generate and save a general document analysis
-        [HttpPost("{documentId:guid}/general")]
+        [HttpPost("{documentId:guid}/general/{modelName}")]
         public async Task<IActionResult> GenerateGeneralAnalysis(
-                Guid documentId)
+                Guid documentId,
+                string modelName
+                )
         {
-            return await GenerateAnalysis(documentId, "General");
+            return await GenerateAnalysis(documentId, "General", modelName);
         }
 
         //POST /api/Analysis/{documentId}/qa
         //Generate and save a specialized QA Document analysis
-        [HttpPost("{documentId:guid}/qa")]
+        [HttpPost("{documentId:guid}/qa/{modelName}")]
         public async Task<IActionResult> GenerateQAAnalysis(
-            Guid documentId)
+                Guid documentId,
+                string modelName)
         {
-            return await GenerateAnalysis(documentId, "QA");
+            return await GenerateAnalysis(
+                documentId, "QA", modelName);
         }
 
         //Handle analysis generation requests
         private async Task<IActionResult> GenerateAnalysis(
             Guid documentId,
-            string analysisType)
+            string analysisType,
+            string modelName)
         {
             //Identify the authenticated user
             Guid? userId = GetUserId();
@@ -78,7 +84,8 @@ namespace DocumentSystemApi.Controllers
                     await _analysisService.GenerateAnalysisAsync(
                         documentId,
                         userId.Value,
-                        analysisType);
+                        analysisType,
+                        modelName);
 
                 //Return the saved analysis information to the frontend
                 return Ok(new
@@ -87,7 +94,8 @@ namespace DocumentSystemApi.Controllers
                     documentId = result.DocumentId,
                     analysisType = result.AnalysisType,
                     version = result.Version,
-                    status = result.Status
+                    status = result.Status,
+                    modelName = result.ModelName
                 });
             }
             catch (KeyNotFoundException)
@@ -118,9 +126,16 @@ namespace DocumentSystemApi.Controllers
                     message = "AI returned an invalid analysis response."
                 });
             }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new
+                {
+                    message = ex.Message
+                });
+            }
         }
 
-        //Get the analysis history for a document
+        //Get the related documents
         [HttpGet("{documentId:guid}")]
         public async Task<IActionResult> GetAnalysisHistory(
             Guid documentId)
@@ -156,6 +171,7 @@ namespace DocumentSystemApi.Controllers
                 });
             }
         }
+
 
         //Get one analysis together with its findings
         [HttpGet("result/{analysisId:guid}")]
@@ -194,9 +210,8 @@ namespace DocumentSystemApi.Controllers
                     skippedTests = analysis.SkippedTests,
 
                     //Convert stored JSON into lists
-                    keyRisks = DeserializeList(analysis.KeyRisks),
-                    recommendations = DeserializeList(
-                        analysis.Recommendations),
+                    keyRisks = JsonSerializer.Deserialize<List<string>>(analysis.KeyRisks) ?? new List<string>(),
+                    recommendations = JsonSerializer.Deserialize<List<string>>(analysis.Recommendations) ?? new List<string>(),
 
                     //Additional analysis information
                     modelName = analysis.ModelName,
@@ -275,28 +290,6 @@ namespace DocumentSystemApi.Controllers
                 {
                     message = ex.Message
                 });
-            }
-        }
-
-
-        //Convert a JSON string into a C# string list
-        private static List<string> DeserializeList(
-            string? json)
-        {
-            //Return an empty list if the column is empty
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<string>();
-
-            try
-            {
-                //Convert stored JSON into a list
-                return JsonSerializer.Deserialize<List<string>>(json)
-                    ?? new List<string>();
-            }
-            catch (JsonException)
-            {
-                //Handle malformed JSON without failing the request
-                return new List<string>();
             }
         }
     }

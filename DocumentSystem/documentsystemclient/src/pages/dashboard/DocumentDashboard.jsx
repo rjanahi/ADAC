@@ -141,6 +141,7 @@ function DocumentDashboard({ user, onLogout }) {
     async function handleProcessAndClassify(documentId) {
 
         try {
+
             //Remember which document is being processed
             setProcessingId(documentId);
 
@@ -155,7 +156,6 @@ function DocumentDashboard({ user, onLogout }) {
 
             //Remember which document is being classified
             setClassifyingId(documentId);
-
 
             //Call the ASP.NET Core classification endpoint
             const result2 = await documentService.classifyDocument(
@@ -490,6 +490,7 @@ function DocumentDashboard({ user, onLogout }) {
                                             {processingId === document.id
                                                 ? "Processing..."
                                                 : "Process"}
+
                                         </button>
                                     )}
 

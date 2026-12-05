@@ -33,7 +33,8 @@ namespace DocumentSystemApi.Services
         //Analyze a document owned by the authenticated user
         public async Task<GeneralAnalysisResultDto> AnalyzeAsync(
             Guid documentId,
-            Guid userId)
+            Guid userId,
+            string modelName)
         {
             //Find the document and verify ownership
             var Document = await _context.Documents
@@ -92,13 +93,13 @@ namespace DocumentSystemApi.Services
 
             //Send extracted text to the AI
             return await RequestAnalysisAsync(
-                textBuilder.ToString());
+                textBuilder.ToString(), modelName);
         }
 
 
         //Send document content to OpenAI and read structured results
         private async Task<GeneralAnalysisResultDto>
-            RequestAnalysisAsync(string documentText)
+            RequestAnalysisAsync(string documentText, string model)
         {
             //Read the API key from user secrets/configuration
             string? apiKey =
@@ -108,9 +109,7 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "OpenAI API key is not configured.");
 
-            //Use the configured model
-            string? model =
-                _configuration["OpenAI:Sol"];
+            
 
             //Define the JSON structure expected from the AI
             var findingSchema = new

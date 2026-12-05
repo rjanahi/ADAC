@@ -24,6 +24,9 @@ function AnalysisViewerContent({
     //Store the selected analysis result
     const [analysis, setAnalysis] = useState(null);
 
+    //Store the selected model type
+    const [model, setModel] = useState("gpt-Luna");
+
     //Track which operation is loading
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
@@ -38,7 +41,8 @@ function AnalysisViewerContent({
 
     //Store every uploaded version of the selected document
     const [documentVersions, setDocumentVersions] = useState([]);
-    //Store the primary saved analysis for each document version
+
+    //Store all saved analyses for each document version
     const [versionAnalyses, setVersionAnalyses] = useState({});
 
     //Track whether document versions are being loaded
@@ -65,7 +69,7 @@ function AnalysisViewerContent({
 
     //The two uploaded document versions being compared
     const [previousVersionId, setPreviousVersionId] = useState("");
-    const [currentVersionId, setCurrentVersionId] = useState("");
+    const [currentVersionId] = useState(document.id);
 
     //Store the calculated comparison results
     const [comparison, setComparison] = useState(null);
@@ -96,6 +100,13 @@ function AnalysisViewerContent({
         "Unchanged"
     ];
 
+    //Available AI models
+    const modelNames = [
+        { name: "gpt-Luna", value: "gpt-6-luna" },
+        { name: "gpt-Terra", value: "gpt-6.1-terra" },
+        { name: "gpt-Sol", value: "gpt-6.2-sol" }
+    ];
+
     //Count the findings in each category
     const comparisonCounts = Object.fromEntries(
         comparisonCategories.map(category => [
@@ -113,12 +124,48 @@ function AnalysisViewerContent({
             change.changeType === comparisonFilter
         );
 
-    //Check whether this document already has a completed analysis
+    //Find the API identifier of the selected model
+    const selectedModel = modelNames.find(
+        item => item.name === model
+    )?.value;
+
     const existingAnalysis = history.find(
-        item => item.status === "Completed"
+        item =>
+            item.status === "Completed" &&
+            item.modelName === selectedModel
     );
 
     const hasSavedAnalysis = Boolean(existingAnalysis);
+
+    //Check which models are still available for analysis
+    const availableModels = modelNames.filter(
+        aiModel => !history.some(
+            item =>
+                item.status === "Completed" &&
+                item.modelName === aiModel.value
+        )
+    );
+
+    const allModelsUsed = availableModels.length === 0;
+
+    //Retrieve completed analyses for the currently viewed document
+    const completedAnalyses = history
+        .filter(item => item.status === "Completed")
+        .sort((a, b) => b.version - a.version);
+
+    //Automatically select an unused model
+    useEffect(() => {
+        if (availableModels.length === 0)
+            return;
+
+        const isAvailable = availableModels.some(
+            item => item.name === model
+        );
+
+        if (!isAvailable) {
+            setModel(availableModels[0].name);
+        }
+    }, [history, model]);
 
     //Load analysis history when opening the viewer
     useEffect(() => {
@@ -186,17 +233,17 @@ function AnalysisViewerContent({
                 //Get the saved analyses belonging to each document version
                 const analysisResults = await Promise.all(
                     versions.map(async (version) => {
-                        const analyses =
+                        const analysis =
                             await analysisService.getAnalysisHistory(version.id);
 
-                        //Select the latest completed analysis
-                        const primaryAnalysis = analyses
+                        //Retrieve all completed analyses for this document version
+                        const completedAnalyses = analysis
                             .filter(item => item.status === "Completed")
-                            .sort((a, b) => b.version - a.version)[0] ?? null;
+                            .sort((a, b) => b.version - a.version);
 
                         return {
                             documentId: version.id,
-                            analysis: primaryAnalysis
+                            analysis: completedAnalyses
                         };
                     })
                 );
@@ -320,10 +367,10 @@ function AnalysisViewerContent({
 
             setDocumentVersions(updatedVersions);
 
-            //The newly uploaded document version has no analysis yet
+            //The newly uploaded document version has no analyses yet
             setVersionAnalyses(previous => ({
                 ...previous,
-                [uploadedDocument.id]: null
+                [uploadedDocument.id]: []
             }));
 
             //Clear the selected file
@@ -406,6 +453,39 @@ function AnalysisViewerContent({
         }
     }
 
+    //Retrieve and display a selected saved analysis
+    async function handleSelectAnalysis(analysisId) {
+
+        //Prevent switching during active operations
+        if (loading || generating || downloadingPdf)
+            return;
+
+        //Avoid loading the analysis already being displayed
+        if (analysis?.analysisId === analysisId)
+            return;
+
+        try {
+            setLoading(true);
+            setError("");
+            setMessage("");
+            setPdfError("");
+
+            //Retrieve the selected analysis
+            const saved = await analysisService.getAnalysisResult(
+                analysisId
+            );
+
+            //Display the selected analysis
+            setAnalysis(saved);
+
+        } catch (err) {
+            setError(err.message);
+
+        } finally {
+            setLoading(false);
+        }
+    }
+
     //Generate a new analysis based on document type
     async function handleGenerate() {
 
@@ -427,11 +507,13 @@ function AnalysisViewerContent({
             //Generate the appropriate analysis
             if (isQA) {
                 result = await analysisService.generateQAAnalysis(
-                    document.id
+                    document.id,
+                    model
                 );
             } else {
                 result = await analysisService.generateGeneralAnalysis(
-                    document.id
+                    document.id,
+                    model
                 );
             }
 
@@ -456,10 +538,15 @@ function AnalysisViewerContent({
                 )
             ]);
 
-            //Update the analysis status in Document Versions
+            //Add the newly generated analysis to the document version
             setVersionAnalyses(previous => ({
                 ...previous,
-                [document.id]: saved
+                [document.id]: [
+                    saved,
+                    ...(previous[document.id] ?? []).filter(
+                        item => item.analysisId !== saved.analysisId
+                    )
+                ]
             }));
 
             //Display a success message
@@ -622,36 +709,67 @@ function AnalysisViewerContent({
                     </h1>
                     <p>{document.title}</p>
                 </div>
+                <div className="analysis-header-actions">
+                    {!allModelsUsed && (
+                        <select
+                            value={model}
+                            onChange={(event) => setModel(event.target.value)}
+                            disabled={generating || loading}
+                        >
+                            {modelNames.map(aiModel => (
+                                <option
+                                    key={aiModel.name}
+                                    value={aiModel.name}
+                                    disabled={!availableModels.some(
+                                        item => item.name === aiModel.name
+                                    )}
+                                >
+                                    {aiModel.name}
+
+                                    {!availableModels.some(
+                                        item => item.name === aiModel.name
+                                    ) ? " (Completed)" : ""}
+                                </option>
+                            ))}
+                        </select>
+                    )}
 
 
+                    {!allModelsUsed && (
+                        <button
+                            type="button"
+                            onClick={handleGenerate}
+                            disabled={
+                                generating ||
+                                loading ||
+                                hasSavedAnalysis ||
+                                document.status !== "Ready"
+                            }
+                        >
+                            {generating
+                                ? "Analyzing Document..."
+                                : "Generate Analysis"}
+                        </button>
+                    )}
 
-                {!hasSavedAnalysis && (
-                    <button
-                        type="button"
-                        onClick={handleGenerate}
-                        disabled={
-                            generating ||
-                            loading ||
-                            document.status !== "Ready"
-                        }
-                    >
-                        {generating
-                            ? "Analyzing Document..."
-                            : "Generate Analysis"}
-                    </button>
-                )}
+                    {allModelsUsed && (
+                        <span className="analysis-saved-label">
+                            All Model Analyses Completed
+                        </span>
+                    )}
 
-                {hasSavedAnalysis && (
-                    <span className="analysis-saved-label">
-                        Analysis Completed
-                    </span>
-                )}
+                </div>
+                
 
             </header>
-
+         
+                    
+           
+            
 
             {/* Analysis and document chat share this workspace */}
             <div className="analysis-chat-layout">
+
                 {/* Left side: existing analysis history, statistics and findings */}
                 <div className="analysis-panel">
 
@@ -686,7 +804,11 @@ function AnalysisViewerContent({
                         {!loadingVersions && !versionError && (
                             <div className="history-list">
                                 {documentVersions.map((version) => {
-                                    const savedAnalysis = versionAnalyses[version.id];
+                                    const savedAnalyses = version.id === document.id
+                                        ? history
+                                            .filter(item => item.status === "Completed")
+                                            .sort((a, b) => b.version - a.version)
+                                        : versionAnalyses[version.id] ?? [];
 
                                     return (
                                             <div
@@ -695,10 +817,8 @@ function AnalysisViewerContent({
                                             >
                                                 <div>
                                                     <strong>
-                                                        Document Version {version.documentVersion}
+                                                       {version.originalFileName}
                                                     </strong>
-
-                                                    <p>{version.originalFileName}</p>
                                                 </div>
 
                                                 <div>
@@ -710,47 +830,27 @@ function AnalysisViewerContent({
                                             </div>
 
 
-                                            {/* Saved AI analysis for this document version */}
+                                            {/* Saved AI analyses for this document version */}
                                             <div className="document-version-analysis">
-                                                {savedAnalysis ? (
+
+                                                {savedAnalyses.length > 0 ? (
                                                     <>
                                                         <span className="document-analysis-status completed">
-                                                            Analysis Completed
+                                                            {savedAnalyses.length} Analysis(es) Completed
                                                         </span>
-
-                                                        <p>{savedAnalysis.analysisType} Analysis</p>
-
-                                                        {version.id === document.id ? (
-                                                            <span className="document-analysis-current">
-                                                                Currently Viewing
-                                                            </span>
-                                                        ) : version.status === "Ready" &&
-                                                            ["QA", "General"].includes(version.documentType) ? (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => onSelectVersion(version)}
-                                                                disabled={
-                                                                    loading ||
-                                                                    generating ||
-                                                                    uploadingVersion ||
-                                                                    processingVersionId !== null ||
-                                                                    classifyingVersionId !== null
-                                                                }
-                                                            >
-                                                                View Analysis
-                                                            </button>
-                                                        ) : null}
-                                                    </>
+                                                     </>
+                                                        
                                                 ) : (
                                                     <span className="document-analysis-status pending">
                                                         No Analysis Yet
                                                     </span>
                                                 )}
+
                                             </div>
 
 
                                                 {/* Process new document versions */}
-                                                {version.status === "Uploaded" && (
+                                            {version.status === "Uploaded" && (
                                                     <button
                                                         type="button"
                                                         className="document-version-process-button"
@@ -771,10 +871,10 @@ function AnalysisViewerContent({
                                                                 ? "Classifying Document..."
                                                                 : "Process & Classify"}
                                                     </button>
-                                                )}
+                                            )}
 
                                                 {/* Retry classification if processing succeeded earlier */}
-                                                {version.status === "Ready" &&
+                                            {version.status === "Ready" &&
                                                     version.documentType === "Unknown" && (
                                                         <button
                                                             type="button"
@@ -810,11 +910,10 @@ function AnalysisViewerContent({
                                                                 ? "Classifying..."
                                                                 : "Retry Classification"}
                                                         </button>
-                                                    )}
+                                            )}
 
-                                                {/* Switch to a processed and classified document version */}
+                                            {/* Switch to a processed and classified document version */}
                                             {version.id !== document.id &&
-                                                !savedAnalysis &&
                                                 version.status === "Ready" &&
                                                 ["QA", "General"].includes(version.documentType) && (
                                                         <button
@@ -830,7 +929,7 @@ function AnalysisViewerContent({
                                                                 generating
                                                             }
                                                         >
-                                                            View Version {version.documentVersion}
+                                                            View
                                                         </button>
                                                     )}
 
@@ -929,41 +1028,32 @@ function AnalysisViewerContent({
                                         <option value="">Select version</option>
 
                                         {documentVersions
-                                            .filter(version => version.status === "Ready")
+                                            .filter(version =>
+                                                version.status === "Ready" &&
+                                                version.documentVersion < document.documentVersion
+                                            )
                                             .map(version => (
                                                 <option
                                                     key={version.id}
                                                     value={version.id}
                                                 >
-                                                    Document Version {version.documentVersion}
+                                                    {version.originalFileName}
                                                 </option>
                                             ))}
                                     </select>
                                 </label>
 
-                                {/* Select the updated document */}
+                                {/* Automatically select the currently viewed document */}
                                 <label>
                                     Updated Version
 
                                     <select
                                         value={currentVersionId}
-                                        onChange={(event) => {
-                                            setCurrentVersionId(event.target.value);
-                                            setComparison(null);
-                                        }}
+                                        disabled
                                     >
-                                        <option value="">Select version</option>
-
-                                        {documentVersions
-                                            .filter(version => version.status === "Ready")
-                                            .map(version => (
-                                                <option
-                                                    key={version.id}
-                                                    value={version.id}
-                                                >
-                                                    Document Version {version.documentVersion}
-                                                </option>
-                                            ))}
+                                        <option value={document.id}>
+                                            {document.originalFileName}
+                                        </option>
                                     </select>
                                 </label>
                             </div>
@@ -1187,6 +1277,65 @@ function AnalysisViewerContent({
                         </section>
                     )}
 
+                    {/* Analysis history for the currently viewed document */}
+                    {completedAnalyses.length > 0 && (
+                        <section className="analysis-card">
+
+                            <h2>Analysis History</h2>
+
+                            <div className="analysis-version-history">
+
+                                {completedAnalyses.map(savedAnalysis => (
+                                    <div
+                                        key={savedAnalysis.analysisId}
+                                        className="analysis-version-item"
+                                    >
+                                        <div>
+                                            <strong>
+                                                Analysis Version {savedAnalysis.version}
+                                            </strong>
+
+                                            <p>
+                                                {savedAnalysis.analysisType} Analysis
+                                            </p>
+
+                                            <p>
+                                                Model: {savedAnalysis.modelName}
+                                            </p>
+
+                                            <p>
+                                                Status: {savedAnalysis.status}
+                                            </p>
+                                        </div>
+
+                                        {analysis?.analysisId === savedAnalysis.analysisId ? (
+                                            <span className="document-analysis-current">
+                                                Currently Viewing
+                                            </span>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleSelectAnalysis(
+                                                        savedAnalysis.analysisId
+                                                    )
+                                                }
+                                                disabled={
+                                                    loading ||
+                                                    generating ||
+                                                    downloadingPdf
+                                                }
+                                            >
+                                                View Analysis
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+
+                            </div>
+                        </section>
+                    )}
+
                     {/* Loading state */}
                     {loading && <p>Loading analysis...</p>}
 
@@ -1215,25 +1364,7 @@ function AnalysisViewerContent({
                     {!loading && analysis && (
                         <>
 
-                            {/* Open the summary viewer for the selected analysis */}
-                            <section className="analysis-card">
-                                <h2>AI-Generated Summaries</h2>
-
-                                <p>
-                                    Generate a summary of this analysis or view
-                                    previously saved versions.
-                                </p>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setShowSummaries(true)}
-                                    disabled={generating || loading}
-                                >
-                                    View / Generate Summaries
-                                </button>
-
-
-                            </section>
+                            
 
 
                             {/* Show testing statistics only for saved QA analyses */}
@@ -1310,16 +1441,13 @@ function AnalysisViewerContent({
                                 <h2>
                                     Analysis Results
                                 </h2>
-
-                                <p className="analysis-meta">
-                                    Document Version {document.documentVersion}
-                                </p>
                                 
-
                                 <p className="analysis-meta">
                                     Type: {analysis.analysisType}
                                     {" | "}
                                     Status: {analysis.status}
+                                    {" | "}
+                                    Model: {analysis.modelName}
                                 </p>
 
                                 <h3>Overview and Assessment</h3>
@@ -1426,6 +1554,27 @@ function AnalysisViewerContent({
 
                 {/* Right side: document chat works even before analysis is generated */}
                 <aside className="analysis-chat-panel" aria-label="Document chat">
+                    <div className="analysis-panel">
+                        {/* Open the summary viewer for the selected analysis */}
+                        <section className="analysis-card">
+                            <h2>AI-Generated Summaries</h2>
+
+                            
+
+                            <button
+                                type="button"
+                                onClick={() => setShowSummaries(true)}
+                                disabled={generating || loading}
+                            >
+                                View / Generate Summaries
+                            </button>
+                            <p>
+                                Generate a summary of this analysis or view
+                                previously saved versions.
+                            </p>
+
+                        </section>
+                    </div>
                     <DocumentChat document={document} />
                 </aside>
             </div>
