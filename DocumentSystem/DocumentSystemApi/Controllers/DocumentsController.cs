@@ -68,7 +68,6 @@ public class DocumentsController : ControllerBase
         }
     }
 
-
     //Upload a new version of an existing document
     [HttpPost("{id:guid}/versions")] //POST /api/Documents/{id}/versions
     [Consumes("multipart/form-data")]
@@ -397,7 +396,6 @@ public class DocumentsController : ControllerBase
             });
         }
     }
-
 
     //Soft delete a document by marking it as archived
     [HttpDelete("{id:guid}")] //DELETE /api/Documents/{id}

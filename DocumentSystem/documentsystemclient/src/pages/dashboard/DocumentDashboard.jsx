@@ -162,7 +162,7 @@ function DocumentDashboard({ user, onLogout }) {
                 documentId
             );
 
-            //Display the number of chunks generated
+            //Display the number of chunks generated and what is was classified as
             setMessage(
                 `Document processed and clissified successfully. ${result.chunksCreated} chunks created, classified successfully as ${result2.documentType}. .`
             );

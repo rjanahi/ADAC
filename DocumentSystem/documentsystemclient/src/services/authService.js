@@ -66,8 +66,6 @@ export const authService = {
             body: JSON.stringify({ email, password }),
         });
 
-        // The user identity has changed.
-        // The next POST must use a fresh antiforgery token.
         csrfToken = null;
 
         return result;

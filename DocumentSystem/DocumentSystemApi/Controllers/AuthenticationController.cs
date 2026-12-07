@@ -74,7 +74,7 @@ namespace DocumentSystemApi.Controllers
         [AllowAnonymous]
         [HttpPost("login")] //POST /api/Authentication/login
         public async Task<IActionResult> Login(
-    [FromBody] LoginDto dto)
+            [FromBody] LoginDto dto)
         {
             var user = await _authService.LoginAsync(dto);
 

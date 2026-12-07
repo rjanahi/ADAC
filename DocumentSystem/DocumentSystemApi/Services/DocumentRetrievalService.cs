@@ -25,14 +25,12 @@ namespace DocumentSystemApi.Services
         }
 
         //Find the most relevant chunks for a question
-        public async Task<List<RetrievedChunkDto>>
-            RetrieveAsync(
+        public async Task<List<RetrievedChunkDto>> RetrieveAsync(
                 Guid documentId,
                 Guid userId,
                 string question
                 )
         {
-            //Reject invalid document or user identifiers
             if (documentId == Guid.Empty ||
                 userId == Guid.Empty)
             {
@@ -40,15 +38,13 @@ namespace DocumentSystemApi.Services
                     "Valid document and user IDs are required.");
             }
 
-            //Reject empty questions
             if (string.IsNullOrWhiteSpace(question))
             {
                 throw new ArgumentException(
                     "Question cannot be empty.");
             }
 
-
-            //Verify that the document belongs to this user
+            //Get the document
             var document = await _context.Documents
                 .Where(d =>
                     d.Id == documentId &&
@@ -61,23 +57,22 @@ namespace DocumentSystemApi.Services
                 })
                 .FirstOrDefaultAsync();
 
-            //Don't expose another user's document
             if (document == null)
                 throw new KeyNotFoundException(
                     "Document not found.");
 
-            //Only search documents that have been processed
+            //Make sure document is ready
             if (document.Status != "Ready")
                 throw new InvalidOperationException(
                     "Document must be Ready before searching.");
 
-            //Retrieve the configured embedding model
+            //Retrieve the embedding model
             string embeddingModel = _embeddingService.GetEmbeddingModel();
 
             Console.WriteLine($"Document ID: {documentId}");
             Console.WriteLine($"Question: {question}");
 
-            //Load chunks belonging only to the selected document
+            //Get document chunks
             var chunks = await _context.DocumentChunks
                 .Where(c =>
                     c.DocumentId == documentId &&
@@ -92,7 +87,7 @@ namespace DocumentSystemApi.Services
                 })
                 .ToListAsync();
 
-            //Return an empty list if no chunks exist
+            //Return empty if no chunks exist
             if (chunks.Count == 0)
                 return new List<RetrievedChunkDto>();
 
@@ -100,10 +95,10 @@ namespace DocumentSystemApi.Services
             var embeddings = await _embeddingService
                 .GenerateEmbeddingsAsync(new List<string> { question });
 
-            //Retrieve the question embedding
+            //Get the question embedding
             float[] questionEmbedding = embeddings[0];
 
-            //Prepare a list to hold the relevant chunks
+            //List to hold the relevant chunks
             var relevantChunks = new List<RetrievedChunkDto>();
 
             //Compare each chunk against the question
@@ -134,13 +129,12 @@ namespace DocumentSystemApi.Services
                 });
             }
 
-            //Return the three closest document chunks
+            // Return up to three closest document chunks
             return relevantChunks
+                .Where(c => c.Distance <= 1.5)
                 .OrderBy(c => c.Distance)
-                .ThenBy(c => c.ChunkIndex)
                 .Take(ChunkLimit)
                 .ToList();
-
         }
 
     }
