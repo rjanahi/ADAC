@@ -65,8 +65,8 @@ namespace DocumentSystemApi.Services
             //Combine the overview and overall assessment
             //because our table has no Overview column
             string assessment =
-                $"Overview:\n{result.Overview}\n\n" +
-                $"Overall Assessment:\n{result.OverallAssessment}";
+                $"\n{result.Overview}\n\n" +
+                $"\n{result.OverallAssessment}";
 
             //Create the parent analysis database record
             var analysis = new DocumentAnalysis
