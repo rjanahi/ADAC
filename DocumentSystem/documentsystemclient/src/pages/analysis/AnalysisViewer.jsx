@@ -1411,6 +1411,27 @@ function AnalysisViewerContent({
                                 </section>
                             )}
 
+                            <div className="analysis-panel">
+                                {/* Open the summary viewer for the selected analysis */}
+                                <section className="analysis-card">
+                                    <h2>AI-Generated Summaries</h2>
+
+
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowSummaries(true)}
+                                        disabled={generating || loading}
+                                    >
+                                        View / Generate Summaries
+                                    </button>
+                                    <p>
+                                        Generate a summary of this analysis or view
+                                        previously saved versions.
+                                    </p>
+
+                                </section>
+                            </div>
 
                             {/* Analysis overview */}
                             <section className="analysis-card">
@@ -1554,27 +1575,6 @@ function AnalysisViewerContent({
 
                 {/* Right side: document chat works even before analysis is generated */}
                 <aside className="analysis-chat-panel" aria-label="Document chat">
-                    <div className="analysis-panel">
-                        {/* Open the summary viewer for the selected analysis */}
-                        <section className="analysis-card">
-                            <h2>AI-Generated Summaries</h2>
-
-                            
-
-                            <button
-                                type="button"
-                                onClick={() => setShowSummaries(true)}
-                                disabled={generating || loading}
-                            >
-                                View / Generate Summaries
-                            </button>
-                            <p>
-                                Generate a summary of this analysis or view
-                                previously saved versions.
-                            </p>
-
-                        </section>
-                    </div>
                     <DocumentChat document={document} />
                 </aside>
             </div>

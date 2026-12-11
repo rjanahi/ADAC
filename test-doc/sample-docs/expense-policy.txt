@@ -1,0 +1,9 @@
+Expense Policy
+
+Business expenses must be related to approved company activities.
+
+Expenses above 100 BHD require manager approval.
+
+Employees must submit receipts when requesting reimbursement.
+
+Expense claims should be submitted within 30 days of the purchase.

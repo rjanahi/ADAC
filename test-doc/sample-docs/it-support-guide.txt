@@ -1,0 +1,9 @@
+IT Support Guide
+
+Employees experiencing technical problems should contact the IT support team.
+
+Password resets can be requested through the IT help desk.
+
+For urgent issues that prevent an employee from working, the issue should be marked as high priority.
+
+Employees should restart their device before reporting common software issues.
