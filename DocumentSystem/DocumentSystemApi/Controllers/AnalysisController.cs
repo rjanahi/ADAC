@@ -45,29 +45,9 @@ namespace DocumentSystemApi.Controllers
         }
 
 
-        //Generate and save a general document analysis
-        [HttpPost("{documentId:guid}/general/{modelName}")]
-        public async Task<IActionResult> GenerateGeneralAnalysis(
-                Guid documentId,
-                string modelName
-                )
-        {
-            return await GenerateAnalysis(documentId, "General", modelName);
-        }
-
-        //POST /api/Analysis/{documentId}/qa
-        //Generate and save a specialized QA Document analysis
-        [HttpPost("{documentId:guid}/qa/{modelName}")]
-        public async Task<IActionResult> GenerateQAAnalysis(
-                Guid documentId,
-                string modelName)
-        {
-            return await GenerateAnalysis(
-                documentId, "QA", modelName);
-        }
-
+        [HttpPost("{documentId:guid}/{analysisType}/{modelName}")]
         //Handle analysis generation requests
-        private async Task<IActionResult> GenerateAnalysis(
+        public async Task<IActionResult> GenerateAnalysis(
             Guid documentId,
             string analysisType,
             string modelName)

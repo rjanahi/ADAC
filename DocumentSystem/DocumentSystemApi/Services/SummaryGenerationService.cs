@@ -44,8 +44,7 @@ namespace DocumentSystemApi.Services
             if (summaryType is not (
                 "General" or "Technical" or "Executive"))
             {
-                throw new ArgumentException(
-                    "Invalid summary type.");
+                throw new ArgumentException("Invalid summary type.");
             }
 
             //Find the analysis and verify document ownership
@@ -70,7 +69,7 @@ namespace DocumentSystemApi.Services
                     "Analysis must be completed first.");
 
             //Technical and Executive summaries require QA analysis
-            if (summaryType != "General" &&
+            if ((summaryType == "Technical" || summaryType == "Executive") &&
                 analysis.AnalysisType != "QA")
             {
                 throw new InvalidOperationException(

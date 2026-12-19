@@ -96,7 +96,7 @@ namespace DocumentSystemApi.Services
                 result.Findings ?? new List<GeneralFindingDto>())
             {
                 //Create one finding linked to its analysis
-                var DocumentFinding = new DocumentFinding
+                var documentFinding = new DocumentFinding
                 {
                     Id = Guid.NewGuid(),
                     //Foreign key connecting the finding
@@ -114,7 +114,7 @@ namespace DocumentSystemApi.Services
                 };
 
                 //Add this finding to EF Core
-                _context.DocumentFindings.Add(DocumentFinding);
+                _context.DocumentFindings.Add(documentFinding);
             }
 
             //Save the analysis and its findings together

@@ -57,11 +57,19 @@ namespace DocumentSystemApi.Services
                 throw new InvalidOperationException(
                     "Document has no extracted text.");
 
+            //Get coversations count
+            var conversationCount = await _context.ChatConversations
+                .AsNoTracking()
+                .Where(c =>
+                    c.DocumentId == documentId &&
+                    c.UserId == userId &&
+                    !c.IsArchived).CountAsync();
+
             //Create a default title if none was provided
             string conversationTitle =
                 string.IsNullOrWhiteSpace(title)
-                    ? "New Conversation"
-                    : title.Trim();
+                    ? "Chat" + conversationCount + 1
+                    : title.Trim() + " "+ conversationCount + 1;
 
             //Validate the title against the database limit
             if (conversationTitle.Length > 200)

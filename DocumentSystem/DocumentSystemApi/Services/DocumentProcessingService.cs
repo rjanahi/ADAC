@@ -70,12 +70,18 @@ namespace DocumentSystemApi.Services
                     throw new InvalidDataException(
                         "No readable text was found.");
 
+                Console.WriteLine($"Extracted {extraction.FullText.Length} characters.");
+
                 //Divide the extracted text into smaller chunks
                 var parts = SplitIntoChunks(extraction.FullText);
+
+                Console.WriteLine("Generating embeddings...");
 
                 //Generate embeddings for all document chunks
                 var embeddings = await _embeddingService
                     .GenerateEmbeddingsAsync(parts);
+
+                Console.WriteLine($"Generated {embeddings.Count} embeddings.");
 
                 //Retrieve the embedding model
                 string embeddingModel = _embeddingService.GetEmbeddingModel();
@@ -127,6 +133,8 @@ namespace DocumentSystemApi.Services
             }
             catch
             {
+                Console.WriteLine($"Processing failed: {ex}");
+
                 //Clear pending changes if saving chunks failed
                 _context.ChangeTracker.Clear();
 

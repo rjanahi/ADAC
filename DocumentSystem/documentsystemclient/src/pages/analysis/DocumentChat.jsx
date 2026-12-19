@@ -132,7 +132,7 @@ function DocumentChat({ document }) {
             if (!conversationId) {
                 const result = await chatService.createConversation(
                     document.id,
-                    "New Conversation"
+                    "Chat"
                 );
                 conversationId = result.id;
                 setConversations((current) => [result, ...current]);

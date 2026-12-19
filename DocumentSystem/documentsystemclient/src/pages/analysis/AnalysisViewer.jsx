@@ -506,13 +506,15 @@ function AnalysisViewerContent({
 
             //Generate the appropriate analysis
             if (isQA) {
-                result = await analysisService.generateQAAnalysis(
+                result = await analysisService.generateAnalysis(
                     document.id,
+                    "QA",
                     model
                 );
             } else {
-                result = await analysisService.generateGeneralAnalysis(
+                result = await analysisService.generateAnalysis(
                     document.id,
+                    "General",
                     model
                 );
             }
@@ -763,9 +765,6 @@ function AnalysisViewerContent({
 
             </header>
          
-                    
-           
-            
 
             {/* Analysis and document chat share this workspace */}
             <div className="analysis-chat-layout">
@@ -1363,9 +1362,6 @@ function AnalysisViewerContent({
                     {/* Show the selected analysis */}
                     {!loading && analysis && (
                         <>
-
-                            
-
 
                             {/* Show testing statistics only for saved QA analyses */}
                             {analysis.analysisType === "QA" && (

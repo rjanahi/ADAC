@@ -57,6 +57,7 @@ namespace DocumentSystemApi.Controllers
             if (userId == null)
                 return Unauthorized();
 
+
             try
             {
                 //Create a new conversation for this document
