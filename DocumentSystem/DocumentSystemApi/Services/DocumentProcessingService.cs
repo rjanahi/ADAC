@@ -133,7 +133,6 @@ namespace DocumentSystemApi.Services
             }
             catch
             {
-                Console.WriteLine($"Processing failed: {ex}");
 
                 //Clear pending changes if saving chunks failed
                 _context.ChangeTracker.Clear();
