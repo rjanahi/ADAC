@@ -142,7 +142,6 @@ namespace DocumentSystemApi.Services
 
             //Retrieve conversations belonging to this user
             var conversations = await _context.ChatConversations
-                
                 .Where(c =>
                     c.DocumentId == documentId &&
                     c.UserId == userId &&
@@ -187,7 +186,7 @@ namespace DocumentSystemApi.Services
                         d.UserId == userId &&
                         !d.IsArchived))
 
-                //Return only properties required by React
+                //Return only required properties
                 .Select(c => new ChatConversationResponseDto
                 {
                     Id = c.Id,
@@ -199,15 +198,11 @@ namespace DocumentSystemApi.Services
                 })
                 .FirstOrDefaultAsync();
 
-            //Don't expose conversations belonging to other users
             if (conversation == null)
                 throw new KeyNotFoundException(
                     "Conversation not found.");
 
             return conversation;
         }
-
-
-
     }
 }
