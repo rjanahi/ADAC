@@ -180,7 +180,7 @@ namespace DocumentSystemApi.Services
                     c.UserId == userId &&
                     !c.IsArchived &&
 
-                    //Ensure the parent document is still accessible
+                    //Ensure the document is still accessible
                     _context.Documents.Any(d =>
                         d.Id == c.DocumentId &&
                         d.UserId == userId &&
