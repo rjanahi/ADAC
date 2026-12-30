@@ -227,7 +227,7 @@ namespace DocumentSystemApi.Services
                     Return only the required structured JSON.
                     """,
 
-                //Document text retrieved from SQL Server
+
                 input = documentText,
 
                 //Require a predictable JSON structure
