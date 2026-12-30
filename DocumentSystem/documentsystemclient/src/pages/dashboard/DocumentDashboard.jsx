@@ -485,7 +485,7 @@ function DocumentDashboard({ user, onLogout }) {
                                         <button
                                             type="button"
                                             onClick={() => handleProcessAndClassify(document.id)}
-                                            disabled={processingId !== null && classifyingId !== null}
+                                            disabled={processingId !== null || classifyingId !== null}
                                         >
                                             {processingId === document.id
                                                 ? "Processing..."
