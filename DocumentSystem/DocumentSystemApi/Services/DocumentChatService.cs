@@ -198,7 +198,7 @@ namespace DocumentSystemApi.Services
             //Convert the retrieved information into JSON
             string evidenceJson = JsonSerializer.Serialize(evidence);
 
-            //Don't silently truncate document evidence
+            //Large evidence may exceed the AI model's input limits
             if (evidenceJson.Length > MaxEvidenceCharacters)
             {
                 throw new InvalidOperationException(
@@ -472,7 +472,7 @@ namespace DocumentSystemApi.Services
                         .GetProperty("usedSavedAnalysis")
                         .GetBoolean();
 
-                    //Reject claims of saved-analysis use if none was supplied
+                    //Reject claims of saved analysis use if none was supplied
                     if (usedSavedAnalysis && latestAnalysis == null)
                     {
                         throw new InvalidOperationException(
