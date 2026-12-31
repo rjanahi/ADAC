@@ -1,0 +1,4 @@
+{
+    "appService.preDeployTask": "publish-release",
+    "appService.deploySubpath": "DocumentSystemApi/bin/Release/net10.0/publish"
+}
