@@ -324,6 +324,6 @@ export async function compareDocumentVersions(
         );
     }
 
-    //Return the AI-generated comparison
+    //Return the AI generated comparison
     return data;
 }
