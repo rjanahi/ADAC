@@ -1,5 +1,0 @@
-Training Policy
-
-Employees are entitled to four paid training days per year.
-
-Training requests require manager approval.
