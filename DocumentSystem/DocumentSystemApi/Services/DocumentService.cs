@@ -82,7 +82,6 @@ public class DocumentService
         Guid? parentDocumentId,
         int documentVersion)
     {
-
         //No file
         if (file == null || file.Length == 0)
             throw new ArgumentException("File is required.");
@@ -163,7 +162,7 @@ public class DocumentService
                     byte[] existingBytes =
                         await File.ReadAllBytesAsync(existingPath);
 
-                    //
+                    
                     if (uploadedBytes.AsSpan()
                         .SequenceEqual(existingBytes))
                     {
@@ -285,7 +284,6 @@ public class DocumentService
             .FirstOrDefaultAsync(d =>
                 d.Id == document.ParentDocumentId.Value &&
                 d.UserId == userId);
-
 
         //Reject revisions whose original document is unavailable
         if (originalDocument == null)
