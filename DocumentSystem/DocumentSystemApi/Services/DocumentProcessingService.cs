@@ -17,7 +17,7 @@ namespace DocumentSystemApi.Services
 
         //Number of words shared between consecutive chunks
         private const int ChunkOverlap = 50;
-        
+
         //Maximum number of chunks per embedding request
                 const int batchSize = 100;
 
@@ -94,6 +94,10 @@ namespace DocumentSystemApi.Services
 
                     Console.WriteLine(
                         $"Generated {embeddings.Count}/{parts.Count} embeddings.");
+                
+                    //Wait 2 seconds before sending the next batch
+                    if (embeddings.Count < parts.Count)
+                        await Task.Delay(2000);
                 }
                 //Retrieve the embedding model
                 string embeddingModel = _embeddingService.GetEmbeddingModel();
