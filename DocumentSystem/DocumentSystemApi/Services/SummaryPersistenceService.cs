@@ -2,7 +2,6 @@
 using Microsoft.EntityFrameworkCore;
 using DocumentSystemApi.Data;
 using DocumentSystemApi.Models;
-using System.Data;
 using DocumentSystemApi.Dtos.Summary;
 
 namespace DocumentSystemApi.Services
@@ -51,14 +50,9 @@ namespace DocumentSystemApi.Services
                     "Generated summary is empty.");
             }
 
-            //Start a transaction to keep saving consistent
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync(
-                    IsolationLevel.Serializable);
-
             //Find the analysis and verify document ownership
             var analysis = await _context.DocumentAnalysis
-                
+                .AsNoTracking()
                 .FirstOrDefaultAsync(a =>
                     a.Id == analysisId &&
                     _context.Documents.Any(r =>
@@ -87,6 +81,7 @@ namespace DocumentSystemApi.Services
             //Find the latest version for this analysis and type
             int latestVersion =
                 await _context.GeneratedSummaries
+                    .AsNoTracking()
                     .Where(s =>
                         s.AnalysisId == analysisId &&
                         s.SummaryType == summaryType)
@@ -136,9 +131,6 @@ namespace DocumentSystemApi.Services
 
             //Save the new summary in SQL Server
             await _context.SaveChangesAsync();
-
-            //Commit the transaction after successful saving
-            await transaction.CommitAsync();
 
             //Return only the information needed by React
             return new SummaryResponseDto
