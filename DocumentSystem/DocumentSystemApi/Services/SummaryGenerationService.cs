@@ -49,7 +49,7 @@ namespace DocumentSystemApi.Services
 
             //Find the analysis and verify document ownership
             var analysis = await _context.DocumentAnalysis
-                
+                .AsNoTracking()
                 .Where(a =>
                     a.Id == analysisId &&
                     _context.Documents.Any(r =>
@@ -78,6 +78,7 @@ namespace DocumentSystemApi.Services
 
             //Retrieve individual findings for the analysis
             var findings = await _context.DocumentFindings
+                .AsNoTracking()
                 .Where(f => f.AnalysisId == analysisId)
                 .OrderBy(f => f.CreatedAt)
                 .Select(f => new
@@ -149,11 +150,7 @@ namespace DocumentSystemApi.Services
             //Get the model
             string model = _configuration["OpenAI:Luna"] ??
                 throw new InvalidOperationException("Summary model is not configured.");
-            
-
-            if (string.IsNullOrWhiteSpace(model))
-                throw new InvalidOperationException(
-                    "OpenAI model is not configured.");
+        
 
             //Choose instructions based on the summary type
             string instructions = summaryType switch
